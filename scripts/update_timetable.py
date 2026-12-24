@@ -3,13 +3,12 @@
 
     python3 scripts/update_timetable.py           # 差分の表示だけ
     python3 scripts/update_timetable.py --write   # data.js を更新
-    python3 scripts/update_timetable.py --metro DIR  # 東京メトロも照合
+    python3 scripts/update_timetable.py --odpt DIR   # ODPTのJSONがある路線も照合
 
 対象: JR東日本（公式サイト）と都営（ODPTのGTFS、APIキー不要）。
-東京メトロは、ODPTからダウンロードした odpt:TrainTimetable の JSON
-（DIR/Ginza-Weekday.json など）を渡したときだけ照合する。直通先の到着時刻は
-メトロのデータに含まれないため、発車時刻だけを比べる。
-行き先は data.js に載っているものだけを照合し、増減はさせない。
+東京メトロ・つくばエクスプレス・りんかい線・横浜市営地下鉄・ゆりかもめは、ODPTから
+ダウンロードしたJSON（DIR以下の Ginza-Weekday.json など）を渡したときだけ照合する。
+データに到着時刻がないもの（他社直通とゆりかもめ）は、発車時刻だけを比べる。
 """
 import argparse
 import collections
@@ -75,25 +74,37 @@ TOEI_LINES = {
     ("sugamo", "都営三田線"): ("三田線", "巣鴨"),
 }
 
-# (駅ID, 路線名): (ファイル名の路線, 発車駅, {行き先: ODPTの駅ID})
-METRO_LINES = {
-    ("shinjuku", "東京メトロ丸ノ内線"): ("Marunouchi", "Shinjuku", {
+TX_DESTS = {"守谷": "MIR.TsukubaExpress.Moriya", "つくば": "MIR.TsukubaExpress.Tsukuba"}
+
+# (駅ID, 路線名): (ファイル名, 発車駅, {行き先: ODPTの駅ID})
+ODPT_LINES = {
+    ("shinjuku", "東京メトロ丸ノ内線"): ("Marunouchi-Weekday", "Shinjuku", {
         "中野坂上": "TokyoMetro.Marunouchi.NakanoSakaue", "荻窪": "TokyoMetro.Marunouchi.Ogikubo"}),
-    ("ebisu", "東京メトロ日比谷線"): ("Hibiya", "Ebisu", {"中目黒": "TokyoMetro.Hibiya.NakaMeguro"}),
-    ("yurakucho", "東京メトロ有楽町線"): ("Yurakucho", "Yurakucho", {"新木場": "TokyoMetro.Yurakucho.ShinKiba"}),
-    ("tokyo", "東京メトロ東西線"): ("Tozai", "Otemachi", {
+    ("ebisu", "東京メトロ日比谷線"): ("Hibiya-Weekday", "Ebisu", {"中目黒": "TokyoMetro.Hibiya.NakaMeguro"}),
+    ("yurakucho", "東京メトロ有楽町線"): ("Yurakucho-Weekday", "Yurakucho", {"新木場": "TokyoMetro.Yurakucho.ShinKiba"}),
+    ("tokyo", "東京メトロ東西線"): ("Tozai-Weekday", "Otemachi", {
         "妙典": "TokyoMetro.Tozai.Myoden", "東葉勝田台": "ToyoRapid.ToyoRapid.ToyoKatsutadai"}),
-    ("ueno", "東京メトロ銀座線"): ("Ginza", "Ueno", {"浅草": "TokyoMetro.Ginza.Asakusa"}),
-    ("ueno", "東京メトロ日比谷線"): ("Hibiya", "Ueno", {
+    ("ueno", "東京メトロ銀座線"): ("Ginza-Weekday", "Ueno", {"浅草": "TokyoMetro.Ginza.Asakusa"}),
+    ("ueno", "東京メトロ日比谷線"): ("Hibiya-Weekday", "Ueno", {
         "竹ノ塚": "Tobu.TobuSkytree.Takenotsuka", "北春日部": "Tobu.TobuSkytree.KitaKasukabe"}),
-    ("komagome", "東京メトロ南北線"): ("Namboku", "Komagome", {
+    ("komagome", "東京メトロ南北線"): ("Namboku-Weekday", "Komagome", {
         "鳩ケ谷": "SaitamaRailway.SaitamaRailway.Hatogaya", "浦和美園": "SaitamaRailway.SaitamaRailway.UrawaMisono"}),
-    ("ikebukuro", "東京メトロ有楽町線"): ("Yurakucho", "Ikebukuro", {"和光市": "TokyoMetro.Yurakucho.Wakoshi"}),
-    ("ikebukuro", "東京メトロ副都心線"): ("Fukutoshin", "Ikebukuro", {"和光市": "TokyoMetro.Fukutoshin.Wakoshi"}),
-    ("takadanobaba", "東京メトロ東西線"): ("Tozai", "Takadanobaba", {"中野": "TokyoMetro.Tozai.Nakano"}),
-    ("kinshicho", "東京メトロ半蔵門線"): ("Hanzomon", "Kinshicho", {
+    ("ikebukuro", "東京メトロ有楽町線"): ("Yurakucho-Weekday", "Ikebukuro", {"和光市": "TokyoMetro.Yurakucho.Wakoshi"}),
+    ("ikebukuro", "東京メトロ副都心線"): ("Fukutoshin-Weekday", "Ikebukuro", {"和光市": "TokyoMetro.Fukutoshin.Wakoshi"}),
+    ("takadanobaba", "東京メトロ東西線"): ("Tozai-Weekday", "Takadanobaba", {"中野": "TokyoMetro.Tozai.Nakano"}),
+    ("kinshicho", "東京メトロ半蔵門線"): ("Hanzomon-Weekday", "Kinshicho", {
         "押上": "TokyoMetro.Hanzomon.Oshiage", "北越谷": "Tobu.TobuSkytree.KitaKoshigaya",
         "南栗橋": "Tobu.Nikko.MinamiKurihashi"}),
+    ("osaki", "りんかい線"): ("TWR-Train-Weekday", "Osaki", {
+        "東京テレポート": "TWR.Rinkai.TokyoTeleport", "新木場": "TWR.Rinkai.ShinKiba"}),
+    ("shimbashi", "ゆりかもめ"): ("Yurikamome-Station", "Shimbashi", {
+        "有明": "Yurikamome.Yurikamome.Ariake", "豊洲": "Yurikamome.Yurikamome.Toyosu"}),
+    ("akihabara", "つくばエクスプレス"): ("MIR-Train-Weekday", "Akihabara", TX_DESTS),
+    ("kitasenju", "つくばエクスプレス"): ("MIR-Train-Weekday", "KitaSenju", TX_DESTS),
+    ("yokohama", "横浜市営地下鉄ブルーライン（湘南台方面）"): ("YokohamaBlue-Train-Weekday", "Yokohama", {
+        "上永谷": "YokohamaMunicipal.Blue.Kaminagaya", "湘南台": "YokohamaMunicipal.Blue.Shonandai"}),
+    ("yokohama", "横浜市営地下鉄ブルーライン（あざみ野方面）"): ("YokohamaBlue-Train-Weekday", "Yokohama", {
+        "あざみ野": "YokohamaMunicipal.Blue.Azamino"}),
 }
 
 
@@ -211,31 +222,44 @@ def gtfs_last(url, route, origin, dests):
     return found
 
 
-def metro_last(folder, railway, origin, dests):
-    """到着時刻がデータにない直通列車は、到着を None で返す"""
-    trains = json.loads((folder / f"{railway}-Weekday.json").read_text(encoding="utf-8-sig"))
+def odpt_departures(item, origin):
+    """列車時刻表・駅時刻表の1件から、originの (発車, 行き先, 到着またはNone) を取り出す"""
+    if item["@type"] == "odpt:StationTimetable":
+        if item["odpt:station"].endswith("." + origin) and item["odpt:calendar"].endswith(":Weekday"):
+            for train in item["odpt:stationTimetableObject"]:
+                yield to_min(train["odpt:departureTime"]), train["odpt:destinationStation"][0], None
+        return
+    goal = item["odpt:destinationStation"][0]
+    stops = item["odpt:trainTimetableObject"]
+    arrival = next((to_min(s["odpt:arrivalTime"]) for s in stops
+                    if s.get("odpt:arrivalStation") == goal and "odpt:arrivalTime" in s), None)
+    for stop in stops:
+        if stop.get("odpt:departureStation", "").endswith("." + origin) and "odpt:departureTime" in stop:
+            yield to_min(stop["odpt:departureTime"]), goal, arrival
+
+
+def odpt_last(path, origin, dests):
+    names = {f"odpt.Station:{station}": name for name, station in dests.items()}
     found = {}
-    for train in trains:
-        stops = train["odpt:trainTimetableObject"]
-        goal = train["odpt:destinationStation"][0].removeprefix("odpt.Station:")
-        dest = next((name for name, station in dests.items() if station == goal), None)
-        if dest is None:
-            continue
-        arrival = next((to_min(s["odpt:arrivalTime"]) for s in stops
-                        if s.get("odpt:arrivalStation", "").endswith(goal) and "odpt:arrivalTime" in s), None)
-        for stop in stops:
-            if stop.get("odpt:departureStation", "").endswith("." + origin) and "odpt:departureTime" in stop:
-                dep = to_min(stop["odpt:departureTime"])
-                if dep > found.get(dest, (0,))[0]:
-                    found[dest] = (dep, arrival)
+    for item in json.loads(path.read_text(encoding="utf-8-sig")):
+        for dep, goal, arrival in odpt_departures(item, origin):
+            dest = names.get(goal)
+            if dest and dep > found.get(dest, (0,))[0]:
+                found[dest] = (dep, arrival)
     return found
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--write", action="store_true", help="data.js を書き換える")
-    parser.add_argument("--metro", type=Path, metavar="DIR", help="東京メトロの列車時刻表JSONの置き場所")
+    parser.add_argument("--odpt", type=Path, metavar="DIR", help="ODPTの時刻表JSONの置き場所")
     args = parser.parse_args()
+    # JSONがそろっている路線だけを対象にする
+    files = {p.stem: p for p in args.odpt.rglob("*.json")} if args.odpt else {}
+    odpt_keys = [key for key, (name, *_) in ODPT_LINES.items() if name in files]
+    if args.odpt and len(odpt_keys) < len(ODPT_LINES):
+        missing = sorted({name for name, *_ in ODPT_LINES.values()} - files.keys())
+        print("JSONがないため照合しない:", ", ".join(missing))
 
     lines = DATA.read_text(encoding="utf-8").split("\n")
     # data.js を行単位で読み、書式を保ったまま時刻だけ差し替える
@@ -255,11 +279,12 @@ def main():
             return {}
         if key in JR_LINES:
             return jr_last(*JR_LINES[key], dests)
-        if key in METRO_LINES:
-            return metro_last(args.metro, *METRO_LINES[key])
+        if key in ODPT_LINES:
+            name, origin, stations = ODPT_LINES[key]
+            return odpt_last(files[name], origin, stations)
         return gtfs_last(TOEI_GTFS, *TOEI_LINES[key], dests)
 
-    keys = [*JR_LINES, *TOEI_LINES, *(METRO_LINES if args.metro else ())]
+    keys = [*JR_LINES, *TOEI_LINES, *odpt_keys]
     load_gtfs(TOEI_GTFS)
     with ThreadPoolExecutor(4) as pool:
         results = dict(zip(keys, pool.map(find, keys)))
@@ -279,7 +304,7 @@ def main():
             dep, arr = found[dest]
             new = (to_str(dep), old[1] if arr is None else to_str(arr))
             if arr is None and new[0] != old[0]:
-                problems.append(f"{key} {dest}行き: 発車が変わったため、直通先の到着時刻を確認してください")
+                problems.append(f"{key} {dest}行き: 発車が変わったため、到着時刻を確認してください")
             if new == old:
                 same += 1
                 continue
