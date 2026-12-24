@@ -839,17 +839,3 @@ init().then(() => {
   // 初期ハッシュに基づいてモードを設定
   handleHashChange();
 });
-
-// ダイヤ情報のお知らせ（1日1回表示）
-function showScheduleNotice() {
-  const today = new Date().toLocaleDateString('sv-SE');
-  if (localStorage.getItem('schedule-dialog-date') === today) return;
-  localStorage.setItem('schedule-dialog-date', today);
-  document.getElementById('schedule-dialog-overlay').hidden = false;
-}
-
-function hideScheduleNotice() {
-  document.getElementById('schedule-dialog-overlay').hidden = true;
-}
-
-showScheduleNotice();
