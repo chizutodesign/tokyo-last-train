@@ -1,7 +1,7 @@
 const LOADED_DATA = {
   "meta": {
     "version": "1.0",
-    "updated": "2025-01-08"
+    "updated": "2026-12-24"
   },
   "stations": [
     {
@@ -18,7 +18,7 @@ const LOADED_DATA = {
           "angle": 300,
           "geojson_file": "./geojson/jr-chuosobu.geojson",
           "trains": [
-            { "dest": "中野",       "dep": "24:52", "arr": "24:59", "km": 14.7 },
+            { "dest": "中野",       "dep": "24:53", "arr": "25:00", "km": 14.7 },
             { "dest": "三鷹",       "dep": "24:35", "arr": "24:57", "km": 24.1 }
           ]
         },
@@ -29,8 +29,8 @@ const LOADED_DATA = {
           "angle": 290,
           "geojson_file": "./geojson/jr-chuo.geojson",
           "trains": [
-            { "dest": "武蔵小金井",  "dep": "24:20", "arr": "24:46", "km": 29.1 },
-            { "dest": "高尾",       "dep": "24:00", "arr": "24:53", "km": 53.1 },
+            { "dest": "武蔵小金井",  "dep": "24:21", "arr": "24:47", "km": 29.1 },
+            { "dest": "高尾",       "dep": "24:00", "arr": "24:55", "km": 53.1 },
             { "dest": "大月",       "dep": "23:28", "arr": "24:55", "km": 87.8 }
           ]
         },
@@ -103,7 +103,7 @@ const LOADED_DATA = {
           "angle": 270,
           "geojson_file": "./geojson/tokyometro-chiyoda.geojson",
           "trains": [
-            { "dest": "代々木上原",  "dep": "24:44", "arr": "24:48", "km": 0.0 }
+            { "dest": "代々木上原",  "dep": "24:45", "arr": "24:48", "km": 0.0 }
           ]
         }
       ]
@@ -264,7 +264,7 @@ const LOADED_DATA = {
           "angle": 240,
           "geojson_file": "./geojson/jr-keihin-tohoku.geojson",
           "trains": [
-            { "dest": "蒲田",  "dep": "24:46", "arr": "24:55", "km": 14.4 },
+            { "dest": "蒲田",  "dep": "24:46", "arr": "24:56", "km": 14.4 },
             { "dest": "大船",  "dep": "23:53", "arr": "24:56", "km": 50.9 }
           ]
         },
@@ -427,8 +427,8 @@ const LOADED_DATA = {
           "angle": 90,
           "geojson_file": "./geojson/jr-sobu.geojson",
           "trains": [
-            { "dest": "津田沼",  "dep": "24:28", "arr": "25:03", "km": 26.7 },
-            { "dest": "千葉",  "dep": "24:08", "arr": "25:00", "km": 39.2 }
+            { "dest": "津田沼",  "dep": "24:28", "arr": "25:04", "km": 26.7 },
+            { "dest": "千葉",  "dep": "24:09", "arr": "25:01", "km": 39.2 }
           ]
         },
         {
@@ -581,7 +581,7 @@ const LOADED_DATA = {
           "angle": 0,
           "geojson_file": "./geojson/jr-keihin-tohoku.geojson",
           "trains": [
-            { "dest": "南浦和",  "dep": "24:37", "arr": "24:59", "km": 22.5 },
+            { "dest": "南浦和",  "dep": "24:38", "arr": "25:00", "km": 22.5 },
             { "dest": "大宮",  "dep": "24:15", "arr": "24:51", "km": 30.3 }
           ]
         }
@@ -742,7 +742,7 @@ const LOADED_DATA = {
           "angle": 280,
           "geojson_file": "./geojson/jr-chuosobu.geojson",
           "trains": [
-            { "dest": "三鷹",       "dep": "24:42", "arr": "24:57", "km": 24.1 }
+            { "dest": "三鷹",       "dep": "24:43", "arr": "24:57", "km": 24.1 }
           ]
         },
         {
@@ -752,8 +752,8 @@ const LOADED_DATA = {
           "angle": 260,
           "geojson_file": "./geojson/jr-chuo.geojson",
           "trains": [
-            { "dest": "武蔵小金井",  "dep": "24:24", "arr": "24:46", "km": 29.1 },
-            { "dest": "高尾",       "dep": "24:04", "arr": "24:53", "km": 53.1 },
+            { "dest": "武蔵小金井",  "dep": "24:25", "arr": "24:47", "km": 29.1 },
+            { "dest": "高尾",       "dep": "24:05", "arr": "24:55", "km": 53.1 },
             { "dest": "大月",       "dep": "23:33", "arr": "24:55", "km": 87.8 }
           ]
         }
@@ -772,8 +772,8 @@ const LOADED_DATA = {
           "angle": 100,
           "geojson_file": "./geojson/jr-sobu.geojson",
           "trains": [
-            { "dest": "津田沼",  "dep": "24:34", "arr": "25:03", "km": 26.7 },
-            { "dest": "千葉",  "dep": "24:15", "arr": "25:00", "km": 39.2 }
+            { "dest": "津田沼",  "dep": "24:34", "arr": "25:04", "km": 26.7 },
+            { "dest": "千葉",  "dep": "24:15", "arr": "25:01", "km": 39.2 }
           ]
         },
         {
@@ -823,7 +823,7 @@ const LOADED_DATA = {
           "angle": 0,
           "geojson_file": "./geojson/jr-keihin-tohoku.geojson",
           "trains": [
-            { "dest": "南浦和",  "dep": "24:47", "arr": "24:59", "km": 22.5 },
+            { "dest": "南浦和",  "dep": "24:47", "arr": "25:00", "km": 22.5 },
             { "dest": "大宮",  "dep": "24:25", "arr": "24:51", "km": 30.3 }
           ]
         },
