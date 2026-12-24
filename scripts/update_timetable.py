@@ -6,9 +6,10 @@
     python3 scripts/update_timetable.py --odpt DIR   # ODPTのJSONがある路線も照合
 
 対象: JR東日本（公式サイト）と都営（ODPTのGTFS、APIキー不要）。
-東京メトロ・つくばエクスプレス・りんかい線・横浜市営地下鉄・ゆりかもめは、ODPTから
+東京メトロ・つくばエクスプレス・りんかい線・横浜市営地下鉄・ゆりかもめと、
+京王・東急・西武・東武・相鉄は、ODPTから
 ダウンロードしたJSON（DIR以下の Ginza-Weekday.json など）を渡したときだけ照合する。
-データに到着時刻がないもの（他社直通とゆりかもめ）は、発車時刻だけを比べる。
+データに到着時刻がないもの（他社直通と駅時刻表の路線）は、発車時刻だけを比べる。
 """
 import argparse
 import collections
@@ -74,6 +75,9 @@ TOEI_LINES = {
     ("sugamo", "都営三田線"): ("三田線", "巣鴨"),
 }
 
+# 特急料金が必要な列車は終電に数えない
+PAID_TRAINS = {"odpt.TrainType:Seibu.LimitedExpress"}
+
 TX_DESTS = {"守谷": "MIR.TsukubaExpress.Moriya", "つくば": "MIR.TsukubaExpress.Tsukuba"}
 
 # (駅ID, 路線名): (ファイル名, 発車駅, {行き先: ODPTの駅ID})
@@ -105,6 +109,31 @@ ODPT_LINES = {
         "上永谷": "YokohamaMunicipal.Blue.Kaminagaya", "湘南台": "YokohamaMunicipal.Blue.Shonandai"}),
     ("yokohama", "横浜市営地下鉄ブルーライン（あざみ野方面）"): ("YokohamaBlue-Train-Weekday", "Yokohama", {
         "あざみ野": "YokohamaMunicipal.Blue.Azamino"}),
+    # ここから下は「公共交通オープンデータチャレンジ2026」限定データ（2027年3月12日まで）。
+    # 京王本線は京王八王子への直通終電がなく、高幡不動での乗り換えを含めて掲載しているため対象外
+    ("shinjuku", "京王新線"): ("Train-Keio.KeioNew-Weekday", "Shinjuku", {"桜上水": "Keio.Keio.Sakurajosui"}),
+    ("shibuya", "京王井の頭線"): ("Train-Keio.Inokashira-Weekday", "Shibuya", {
+        "富士見ヶ丘": "Keio.Inokashira.Fujimigaoka", "吉祥寺": "Keio.Inokashira.Kichijoji"}),
+    ("shibuya", "東急田園都市線"): ("Station-Tokyu.DenEnToshi", "Shibuya", {
+        "鷺沼": "Tokyu.DenEnToshi.Saginuma", "中央林間": "Tokyu.DenEnToshi.ChuoRinkan"}),
+    ("shibuya", "東急東横線・みなとみらい線"): ("Station-Tokyu.Toyoko", "Shibuya", {
+        "元住吉": "Tokyu.Toyoko.Motosumiyoshi", "元町・中華街": "Minatomirai.Minatomirai.MotomachiChukagai"}),
+    ("meguro", "東急目黒線"): ("Station-Tokyu.Meguro", "Meguro", {
+        "奥沢": "Tokyu.Meguro.Okusawa", "日吉": "Tokyu.Meguro.Hiyoshi"}),
+    ("gotanda", "東急池上線"): ("Station-Tokyu.Ikegami", "Gotanda", {
+        "雪が谷大塚": "Tokyu.Ikegami.Yukigayaotsuka", "蒲田": "Tokyu.Ikegami.Kamata"}),
+    ("ikebukuro", "東武東上線"): ("Train-Tobu.Tojo-Weekday", "Ikebukuro", {
+        "成増": "Tobu.Tojo.Narimasu", "森林公園": "Tobu.Tojo.ShinrinKoen"}),
+    ("ikebukuro", "西武池袋線"): ("Station-Seibu.Ikebukuro", "Ikebukuro", {
+        "保谷": "Seibu.Ikebukuro.Hoya", "小手指": "Seibu.Ikebukuro.Kotesashi"}),
+    ("takadanobaba", "西武新宿線"): ("Station-Seibu.Shinjuku", "Takadanobaba", {
+        "上石神井": "Seibu.Shinjuku.KamiShakujii", "本川越": "Seibu.Shinjuku.HonKawagoe"}),
+    ("kitasenju", "東武伊勢崎線"): ("Train-Tobu.TobuSkytree-Weekday", "KitaSenju", {
+        "竹ノ塚": "Tobu.TobuSkytree.Takenotsuka", "北春日部": "Tobu.TobuSkytree.KitaKasukabe",
+        "南栗橋": "Tobu.Nikko.MinamiKurihashi"}),
+    ("yokohama", "相鉄本線"): ("Train-Sotetsu.Main-Weekday", "Yokohama", {
+        "かしわ台": "Sotetsu.Main.Kashiwadai", "海老名": "Sotetsu.Main.Ebina",
+        "湘南台": "Sotetsu.Izumino.Shonandai"}),
 }
 
 
@@ -227,6 +256,8 @@ def odpt_departures(item, origin):
     if item["@type"] == "odpt:StationTimetable":
         if item["odpt:station"].endswith("." + origin) and item["odpt:calendar"].endswith(":Weekday"):
             for train in item["odpt:stationTimetableObject"]:
+                if train.get("odpt:trainType") in PAID_TRAINS or "odpt:destinationStation" not in train:
+                    continue
                 yield to_min(train["odpt:departureTime"]), train["odpt:destinationStation"][0], None
         return
     goal = item["odpt:destinationStation"][0]

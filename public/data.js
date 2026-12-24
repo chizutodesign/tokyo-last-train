@@ -184,7 +184,7 @@ const LOADED_DATA = {
           "geojson_file": "./geojson/tokyu-meguro.geojson",
           "trains": [
             { "dest": "奥沢",  "dep": "24:30", "arr": "24:41", "km": 5.5 },
-            { "dest": "日吉",  "dep": "24:15", "arr": "24:39", "km": 11.9 }
+            { "dest": "日吉",  "dep": "24:15", "arr": "24:41", "km": 11.9 }
           ]
         }
       ]
