@@ -6,7 +6,7 @@ const TIME_MAX = 25 * 60 + 30;
 const MINUTES_PER_SECOND = 4;   // 再生の速さ
 const TAIL_MINUTES = 3;         // 光の尾の長さ（分）
 const TAIL_STEPS = 12;
-const LONGEST_KM = 110;         // 花火の大きさの基準。これだけ走ると最大になる
+const FADE_MINUTES = 2;         // 到着した列車が薄れて消えるまでの時間（分）
 
 // 区間の状態
 const LEVEL = { HIDDEN: 0, DONE: 1, RUNNING: 2, AVAILABLE: 3 };
@@ -411,84 +411,6 @@ function glowOf(color) {
   return glows.get(color);
 }
 
-// 発車の閃光と到着の花火。再生の速さに関係なく、実際の時間で1〜2秒かけて見せる
-const bursts = [];   // { train, start, life, radius, sparks, color }
-const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-// 暗い路線色でも夜空で見えるよう、白を混ぜる
-function brighten(color, amount) {
-  const channels = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
-  return `rgb(${channels.map(c => Math.round(c + (255 - c) * amount)).join()})`;
-}
-
-function addDeparture(train) {
-  bursts.push({ train, start: performance.now(), life: 550, radius: 24, sparks: null });
-}
-
-function addFirework(train) {
-  const size = Math.min(1, Math.sqrt(train.km / LONGEST_KM));   // 1駅でも小さく開くよう、平方根にする
-  const { color } = train.route.line;
-  const shades = [brighten(color, 0.15), brighten(color, 0.4), brighten(color, 0.8)];
-  const sparks = [];
-  const count = calm.matches ? 0 : Math.round(14 + 58 * size);
-  for (let i = 0; i < count; i++) {
-    const inner = i % 3 === 0;   // 二重の輪にする
-    sparks.push({
-      angle: (i + Math.random() * 0.6) / count * Math.PI * 2,
-      reach: (inner ? 0.55 : 1) * (0.88 + Math.random() * 0.16),
-      color: shades[inner ? 2 : i % 2],
-      phase: Math.random() * 6
-    });
-  }
-  bursts.push({ train, start: performance.now(), life: 1000 + 1200 * size, radius: 16 + 84 * size, sparks });
-}
-
-// before から now までの間に発車・到着した列車。大きく飛んだときや戻したときは何もしない
-function addBursts(before) {
-  if (now <= before || now - before > 5) return;
-  for (const t of trains) {
-    if (!isShown(t)) continue;
-    if (t.dep > before && t.dep <= now) addDeparture(t);
-    if (t.arr > before && t.arr <= now) addFirework(t);
-  }
-}
-
-function drawBursts(place, zoom) {
-  const time = performance.now();
-  const grow = Math.max(0.75, Math.min(2, 1 + (zoom - 9) * 0.3));
-  pen.globalCompositeOperation = 'lighter';
-  for (let i = bursts.length - 1; i >= 0; i--) {
-    const { train, start, life, radius, sparks } = bursts[i];
-    const t = (time - start) / life;
-    if (t >= 1 || !isShown(train)) {
-      bursts.splice(i, 1);
-      continue;
-    }
-    const [x, y] = place(train.path, sparks ? train.km : 0, train.route.slot);
-    const size = radius * grow;
-    const flash = sparks ? size * (0.5 + t * 0.5) : size * (0.4 + t);
-    pen.globalAlpha = (sparks ? 0.9 : 0.8) * (1 - t) ** 2;
-    pen.drawImage(glowOf(train.route.line.color), x - flash, y - flash, flash * 2, flash * 2);
-    if (!sparks) continue;
-    const at = (spark, u) => {
-      const r = size * spark.reach * (1 - (1 - u) ** 3);
-      return [x + Math.cos(spark.angle) * r, y + Math.sin(spark.angle) * r + size * 0.3 * u * u];
-    };
-    pen.lineWidth = Math.max(1.1, size / 42);
-    for (const spark of sparks) {
-      const twinkle = t > 0.55 ? 0.65 + 0.35 * Math.sin(time / 35 + spark.phase) : 1;
-      pen.globalAlpha = Math.min(1, 1.5 * (1 - t)) * twinkle;
-      pen.strokeStyle = spark.color;
-      pen.beginPath();
-      pen.moveTo(...at(spark, Math.max(0, t - 0.1)));
-      pen.lineTo(...at(spark, t));
-      pen.stroke();
-    }
-  }
-  pen.globalCompositeOperation = 'source-over';
-  pen.globalAlpha = 1;
-}
-
 function resizeTrainCanvas() {
   const { clientWidth: width, clientHeight: height } = map.getContainer();
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -533,35 +455,39 @@ function drawTrains() {
   pen.lineCap = 'butt';   // 丸くすると、つなぎ目が重なって数珠のように見える
   const heads = [];
   for (const t of trains) {
-    if (!isShown(t) || now < t.dep || now >= t.arr) continue;
+    if (!isShown(t) || now < t.dep || now >= t.arr + FADE_MINUTES) continue;
     const { color } = t.route.line;
     const { slot } = t.route;
     const [x, y] = place(t.path, positionAt(t, now), slot);
     if (x < -300 || y < -300 || x > width + 300 || y > height + 300) continue;
 
+    const fade = Math.min(1, 1 - (now - t.arr) / FADE_MINUTES);
     pen.strokeStyle = color;
     pen.lineWidth = tailWidth;
     let from = place(t.path, positionAt(t, now - TAIL_MINUTES), slot);
     for (let i = 1; i <= TAIL_STEPS; i++) {
       const to = i === TAIL_STEPS ? [x, y] : place(t.path, positionAt(t, now - TAIL_MINUTES * (1 - i / TAIL_STEPS)), slot);
-      pen.globalAlpha = (i / TAIL_STEPS) ** 1.5;
+      pen.globalAlpha = fade * (i / TAIL_STEPS) ** 1.5;
       pen.beginPath();
       pen.moveTo(...from);
       pen.lineTo(...to);
       pen.stroke();
       from = to;
     }
-    heads.push([x, y, color]);
+    heads.push([x, y, color, fade]);
   }
-  pen.globalAlpha = 1;
-  for (const [x, y, color] of heads) pen.drawImage(glowOf(color), x - glow, y - glow, glow * 2, glow * 2);
+  for (const [x, y, color, fade] of heads) {
+    pen.globalAlpha = fade;
+    pen.drawImage(glowOf(color), x - glow, y - glow, glow * 2, glow * 2);
+  }
   pen.fillStyle = '#fff';
-  for (const [x, y] of heads) {
+  for (const [x, y, , fade] of heads) {
+    pen.globalAlpha = fade;
     pen.beginPath();
     pen.arc(x, y, dot, 0, Math.PI * 2);
     pen.fill();
   }
-  drawBursts(place, zoom);
+  pen.globalAlpha = 1;
 }
 
 function drawStatus() {
@@ -579,9 +505,7 @@ function setTime(minutes) {
   const before = now;
   now = Math.max(TIME_MIN, Math.min(TIME_MAX, minutes));
   $('time-slider').value = now;
-  if (ready) addBursts(before);
   drawTrains();
-  animate();
   if (Math.floor(now) !== Math.floor(before)) refresh();   // 時刻表は分単位なので、文字と線の明るさは1分ごとでよい
 }
 
@@ -734,21 +658,17 @@ let liveTimer = null;
 let lastFrame = 0;
 let frameRequested = false;
 
-// 再生中か、花火が残っている間だけ描き続ける
 function animate() {
-  if (frameRequested || !(playing || bursts.length)) return;
+  if (frameRequested || !playing) return;
   frameRequested = true;
   requestAnimationFrame(time => {
     frameRequested = false;
     // 別のタブを見ていた間は進めない
     const elapsed = Math.max(0, Math.min(time - lastFrame, 200));
     lastFrame = time;
-    if (playing) {
-      setTime(now + elapsed / 1000 * MINUTES_PER_SECOND);
-      if (now >= TIME_MAX) setPlaying(false);
-    } else {
-      drawTrains();
-    }
+    if (!playing) return;
+    setTime(now + elapsed / 1000 * MINUTES_PER_SECOND);
+    if (now >= TIME_MAX) setPlaying(false);
     animate();
   });
 }
