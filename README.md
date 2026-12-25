@@ -12,6 +12,7 @@ public/            公開されるファイル（ビルド不要）
   data.js          終電データ（平日ダイヤ、両モード共通）
   routes.js        地図モードの経路（scripts/build_routes.py が作成）
   icons/           路線アイコン
+functions/         /station 以下のタイトルと共有用の情報（Cloudflare Pages Functions）
 scripts/           データ更新用スクリプト
 ```
 
@@ -24,7 +25,8 @@ scripts/           データ更新用スクリプト
 | `/station/shinjuku` | 駅ごと（新宿） |
 | `/map` | 地図 |
 
-- `/station` 以下のファイルはなく、Cloudflare Pages が `index.html` を返す。`public/404.html` を置くとこの動きが止まるので、置かないこと。
+- `/station` 以下のファイルはなく、`functions/station/[[id]].js` が `index.html` を、駅ごとのタイトルに差し替えて返す。
+- `public/404.html` を置くと、Functions が使えないときに `/station` が開けなくなるので、置かないこと。
 - 以前の `/#map`（駅ごと）と `/#station/shinjuku` は、新しいURLに置き換わる。
 
 ## 手元で表示
@@ -32,6 +34,8 @@ scripts/           データ更新用スクリプト
 ```bash
 python3 scripts/serve.py
 ```
+
+共有用のタイトルも確かめるときは、Functions も動く `npx wrangler pages dev public` を使います。
 
 ## 終電データの更新
 

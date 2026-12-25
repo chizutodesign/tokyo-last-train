@@ -780,6 +780,17 @@ function updateModeNav() {
     if (a.dataset.mode === mode) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
+  updateTitle();
+}
+
+// タブや共有のタイトル。最初に開いたときの分は functions/station/[[id]].js が入れる
+function updateTitle() {
+  if (currentMode === 'yamanote') {
+    document.title = '東京終電マップ｜TOKYO LAST TRAIN MAP';
+    return;
+  }
+  const station = currentMode === 'detail' && masterData.stations.find(s => s.id === activeStationId);
+  document.title = `${station ? `${station.name}の終電` : '駅ごとの終電'}｜東京終電マップ`;
 }
 
 // 画面とURL
