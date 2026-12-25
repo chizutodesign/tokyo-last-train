@@ -247,6 +247,7 @@ map.touchZoomRotate.disableRotation();
 map.keyboard.disableRotation();
 map.addControl(new maplibregl.AttributionControl({ compact: false }), 'bottom-left');
 
+const isSelected = (value, otherwise) => ['case', ['boolean', ['feature-state', 'selected'], false], value, otherwise];
 const levelIs = (level, value, otherwise) =>
   ['case', ['==', ['coalesce', ['feature-state', 'level'], 0], level], value, otherwise];
 // 並走する路線を、拡大するほど離して並べる
@@ -264,20 +265,24 @@ const collection = features => ({ type: 'FeatureCollection', features });
 const feature = (type, coordinates, properties, id) =>
   ({ type: 'Feature', id, properties, geometry: { type, coordinates } });
 
+function addStationSources(target) {
+  target.addSource('stations', {
+    type: 'geojson',
+    data: collection(stations.map(s => feature('Point', s.coord, { name: s.name }, s.index)))
+  });
+  target.addSource('terminals', {
+    type: 'geojson',
+    data: collection(terminals.map(t => feature('Point', t.coord, { name: t.name, order: -Math.max(...t.trains.map(x => x.km)) }, t.id)))
+  });
+}
+
 function addOverlay() {
   map.addSource('segments', {
     type: 'geojson',
     data: collection(segments.map(s =>
       feature('LineString', s.coords, { color: s.route.line.color, slot: s.route.slot, route: routes.indexOf(s.route) }, s.id)))
   });
-  map.addSource('stations', {
-    type: 'geojson',
-    data: collection(stations.map(s => feature('Point', s.coord, { name: s.name }, s.index)))
-  });
-  map.addSource('terminals', {
-    type: 'geojson',
-    data: collection(terminals.map(t => feature('Point', t.coord, { name: t.name, order: -Math.max(...t.trains.map(x => x.km)) }, t.id)))
-  });
+  addStationSources(map);
 
   const segmentLayer = (id, paint, cap = 'butt') => map.addLayer({
     id, type: 'line', source: 'segments', layout: { 'line-cap': cap, 'line-join': 'round' },
@@ -299,7 +304,6 @@ function addOverlay() {
   }, 'round');
 
   // 基準駅
-  const isSelected = (value, otherwise) => ['case', ['boolean', ['feature-state', 'selected'], false], value, otherwise];
   const radius = (a, b, c) => ['interpolate', ['linear'], ['zoom'], 8, a, 11, b, 15, c];
   map.addLayer({
     id: 'station-ring', type: 'circle', source: 'stations',
@@ -323,13 +327,17 @@ function addOverlay() {
       'circle-stroke-opacity': levelIs(LEVEL.HIDDEN, 0.35, 1)
     }
   });
-  const label = (id, source, extra, paint) => map.addLayer({
+  addLabels(map, false);   // 見えないが、市区町村名が駅名と重ならないように場所を取る
+}
+
+function addLabels(target, visible) {
+  const label = (id, source, extra, paint) => target.addLayer({
     id, source, type: 'symbol', ...extra,
     layout: {
       'text-field': ['get', 'name'], 'text-font': FONT, 'text-variable-anchor': ['top', 'bottom', 'left', 'right'],
       'text-radial-offset': 0.7, ...extra.layout
     },
-    paint: { 'text-halo-color': COLORS.land, 'text-halo-width': 1.8, ...paint }
+    paint: { 'text-halo-color': COLORS.land, 'text-halo-width': 1.8, ...paint, ...(visible ? {} : { 'text-opacity': 0 }) }
   });
   label('terminal-label', 'terminals', { layout: { 'text-size': 11, 'symbol-sort-key': ['get', 'order'] } }, {
     'text-color': '#c9c9d4',
@@ -357,12 +365,17 @@ function levelOf(list) {
   return LEVEL.DONE;
 }
 
+function setState(source, id, state) {
+  map.setFeatureState({ source, id }, state);
+  if (source !== 'segments') labelMap.setFeatureState({ source, id }, state);
+}
+
 const drawnLevels = new Map();
 function setLevel(source, id, level) {
   const key = `${source}/${id}`;
   if (drawnLevels.get(key) === level) return;
   drawnLevels.set(key, level);
-  map.setFeatureState({ source, id }, { level });
+  setState(source, id, { level });
 }
 
 // 線と駅の明るさ。変わったところだけ地図に伝える
@@ -387,6 +400,27 @@ const trainCanvas = document.createElement('canvas');
 trainCanvas.id = 'trains';
 map.getCanvasContainer().append(trainCanvas);
 const pen = trainCanvas.getContext('2d');
+
+// 駅名は列車より上に出すため、駅名だけの透明な地図をさらに重ねる
+const labelBox = document.createElement('div');
+labelBox.id = 'labels';
+map.getCanvasContainer().append(labelBox);
+const labelMap = new maplibregl.Map({
+  container: labelBox,
+  style: { version: 8, glyphs: BASE_STYLE.glyphs, sources: {}, layers: [] },
+  center: map.getCenter(),
+  zoom: map.getZoom(),
+  minZoom: map.getMinZoom(),
+  maxZoom: map.getMaxZoom(),
+  interactive: false,
+  attributionControl: false
+});
+const labelMapLoaded = new Promise(resolve => labelMap.once('load', resolve));
+
+function followMap() {
+  labelMap.jumpTo({ center: map.getCenter(), zoom: map.getZoom() });
+  labelMap.redraw();   // 地図とずれないよう、同じコマのうちに描く
+}
 
 function resizeTrainCanvas() {
   const { clientWidth: width, clientHeight: height } = map.getContainer();
@@ -449,19 +483,30 @@ function drawTrains() {
 
   pen.globalAlpha = 1;
 
-  const heads = [];
-  for (const t of trains) {
-    if (!isShown(t) || now < t.dep || now >= t.arr + FADE_MINUTES) continue;
-    const { color } = t.route.line;
-    const { slot } = t.route;
-    const [x, y] = place(t.path, positionAt(t, now), slot);
-
-    const fade = Math.min(1, 1 - (now - t.arr) / FADE_MINUTES);
-    pen.strokeStyle = color;
-    pen.lineWidth = tailWidth;
+  // 影、軌跡、列車の順に重ねる
+  const running = trains
+    .filter(t => isShown(t) && now >= t.dep && now < t.arr + FADE_MINUTES)
+    .map(t => ({
+      t,
+      at: place(t.path, positionAt(t, now), t.route.slot),
+      fade: Math.min(1, 1 - (now - t.arr) / FADE_MINUTES)
+    }));
+  pen.fillStyle = '#000';
+  for (const { at, fade } of running) {
+    for (const [spread, dark] of SHADOW) {
+      pen.globalAlpha = fade * dark;
+      pen.beginPath();
+      pen.arc(...at, dot + spread, 0, Math.PI * 2);
+      pen.fill();
+    }
+  }
+  pen.lineWidth = tailWidth;
+  for (const { t, at, fade } of running) {
+    const { slot, line } = t.route;
+    pen.strokeStyle = line.color;
     let from = place(t.path, positionAt(t, now - TAIL_MINUTES), slot);
     for (let i = 1; i <= TAIL_STEPS; i++) {
-      const to = i === TAIL_STEPS ? [x, y] : place(t.path, positionAt(t, now - TAIL_MINUTES * (1 - i / TAIL_STEPS)), slot);
+      const to = i === TAIL_STEPS ? at : place(t.path, positionAt(t, now - TAIL_MINUTES * (1 - i / TAIL_STEPS)), slot);
       pen.globalAlpha = fade * (i / TAIL_STEPS) ** 1.5;
       pen.beginPath();
       pen.moveTo(...from);
@@ -469,21 +514,12 @@ function drawTrains() {
       pen.stroke();
       from = to;
     }
-    heads.push([x, y, color, fade]);
   }
-  for (const [x, y, color, alpha] of heads) {
-    // 線から少し浮いて見えるよう、うっすら影をつける
-    pen.fillStyle = '#000';
-    for (const [spread, dark] of SHADOW) {
-      pen.globalAlpha = alpha * dark;
-      pen.beginPath();
-      pen.arc(x, y, dot + spread, 0, Math.PI * 2);
-      pen.fill();
-    }
-    pen.globalAlpha = alpha;
+  for (const { t, at, fade } of running) {
+    pen.globalAlpha = fade;
     pen.beginPath();
-    pen.arc(x, y, dot, 0, Math.PI * 2);
-    pen.fillStyle = color;
+    pen.arc(...at, dot, 0, Math.PI * 2);
+    pen.fillStyle = t.route.line.color;
     pen.fill();
   }
   pen.globalAlpha = 1;
@@ -583,8 +619,8 @@ function closePanel() {
 // ---------------------------------------------------------------- 駅の選択
 
 function selectStation(station) {
-  if (ready && selected) map.setFeatureState({ source: 'stations', id: selected.index }, { selected: false });
-  if (ready && station) map.setFeatureState({ source: 'stations', id: station.index }, { selected: true });
+  if (ready && selected) setState('stations', selected.index, { selected: false });
+  if (ready && station) setState('stations', station.index, { selected: true });
   selected = station;
   $('station-select').value = station ? station.id : '';
   if (station) {
@@ -803,14 +839,18 @@ if (liveAvailable() && currentMinutes() <= 24 * 60 + 30) setTime(currentMinutes(
 drawStatus();
 fitTo(null, false);
 
-map.on('load', () => {
+Promise.all([new Promise(resolve => map.once('load', resolve)), labelMapLoaded]).then(() => {
   addOverlay();
+  addStationSources(labelMap);
+  addLabels(labelMap, true);
+  followMap();
   ready = true;
   resizeTrainCanvas();
   refresh();
   drawTrains();
   map.on('resize', resizeTrainCanvas);
   map.on('render', drawTrains);   // 地図を動かしたときも、線とずれないよう同時に描く
+  map.on('move', followMap);
   map.on('click', onMapClick);
   map.on('mousemove', event => {
     map.getCanvas().style.cursor = nearestStation(event.point, 20) || routesNear(event.point).length ? 'pointer' : '';
