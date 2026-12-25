@@ -659,31 +659,32 @@ input[type=range]::-moz-range-thumb {
   /* 出典は操作パネルに隠れないよう、すぐ上に出す */
   .maplibregl-ctrl-bottom-left {
     bottom: calc(178px + env(safe-area-inset-bottom, 0px));
-    left: 0;
-    right: 0;
-    display: flex;
-    justify-content: center;
+    left: 20px;
   }
   .maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib {
+    padding: 0;
     background: none;
   }
 }
 
 @media (max-width: 600px) {
-  /* 右の i ボタンをよける */
+  /* 駅の選択と本数で横幅いっぱいに使い、その上に出典（左）と i ボタン（右）を並べる */
   #map-tools {
-    right: 46px;
-    justify-content: flex-start;
+    align-items: stretch;
+  }
+  #info-btn {
+    bottom: calc(174px + env(safe-area-inset-bottom, 0px));
   }
   #status {
-    padding: 4px 10px;
+    flex: 1;
+    padding: 3px 14px;
+    border: 1px solid #333;
     font-size: 0.7rem;
   }
   #station-button {
     padding: 8px 12px 8px 14px;
   }
   #station-menu {
-    right: -46px;
     max-width: none;
   }
   #status span {
@@ -694,10 +695,10 @@ input[type=range]::-moz-range-thumb {
   }
   #train-info {
     top: auto;
-    bottom: calc(204px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(220px + env(safe-area-inset-bottom, 0px));
     left: 20px;
     right: 20px;
     width: auto;
-    max-height: min(32dvh, 100dvh - 460px);
+    max-height: min(32dvh, 100dvh - 476px);
   }
 }
