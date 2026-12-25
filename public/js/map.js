@@ -5,7 +5,7 @@ const TIME_MIN = 23 * 60;
 const TIME_MAX = 25 * 60 + 30;
 const MINUTES_PER_SECOND = 4;   // 再生の速さ
 const TAIL_MINUTES = 3;         // 光の尾の長さ（分）
-const HEAD_KM = 0.15;
+const TAIL_STEPS = 12;
 const ARRIVAL_MINUTES = 2.5;    // 到着の輪が広がる時間（分）
 
 // 区間の状態
@@ -48,6 +48,11 @@ class Path {
       this.at.push(this.at[i - 1] + kmBetween(coords[i - 1], coords[i]));
     }
     this.length = this.at[this.at.length - 1];
+    // 画面の位置をすぐ計算できるよう、地図の座標（0〜1）でも持っておく
+    this.world = coords.map(c => {
+      const { x, y } = maplibregl.MercatorCoordinate.fromLngLat(c);
+      return [x, y];
+    });
   }
 
   // km を含む区間の番号（区間 i は coords[i] から coords[i+1]）
@@ -60,9 +65,9 @@ class Path {
     return lo;
   }
 
-  point(km) {
+  point(km, coords = this.coords) {
     const i = this.indexAt(km);
-    const [a, b] = [this.coords[i], this.coords[i + 1]];
+    const a = coords[i], b = coords[i + 1];
     const t = Math.max(0, Math.min(1, (km - this.at[i]) / (this.at[i + 1] - this.at[i] || 1)));
     return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
   }
@@ -241,9 +246,15 @@ const LINE_LAYOUT = { 'line-cap': 'round', 'line-join': 'round' };
 const levelIs = (level, value, otherwise) =>
   ['case', ['==', ['coalesce', ['feature-state', 'level'], 0], level], value, otherwise];
 // 並走する路線を、拡大するほど離して並べる
+const SLOT_GAP = [1.2, 3, 7];
 const OFFSET = ['interpolate', ['linear'], ['zoom'],
-  8, ['*', ['get', 'slot'], 1.2], 11, ['*', ['get', 'slot'], 3], 15, ['*', ['get', 'slot'], 7]];
+  ...[8, 11, 15].flatMap((zoom, i) => [zoom, ['*', ['get', 'slot'], SLOT_GAP[i]]])];
 const widthByZoom = (a, b, c) => ['interpolate', ['linear'], ['zoom'], 8, a, 11, b, 15, c];
+// widthByZoom と同じ値を、列車を描くときに使う
+function sizeAt(zoom, [a, b, c]) {
+  if (zoom <= 11) return a + (b - a) * Math.max(0, (zoom - 8) / 3);
+  return b + (c - b) * Math.min(1, (zoom - 11) / 4);
+}
 
 const collection = features => ({ type: 'FeatureCollection', features });
 const feature = (type, coordinates, properties, id) =>
@@ -263,8 +274,6 @@ function addOverlay() {
     type: 'geojson',
     data: collection(terminals.map(t => feature('Point', t.coord, { name: t.name }, t.id)))
   });
-  map.addSource('moving', { type: 'geojson', data: collection([]), tolerance: 0 });
-  map.addSource('arrivals', { type: 'geojson', data: collection([]) });
 
   const segmentLayer = (id, paint) => map.addLayer({
     id, type: 'line', source: 'segments', layout: LINE_LAYOUT,
@@ -283,32 +292,6 @@ function addOverlay() {
   segmentLayer('segment', {
     'line-width': widthByZoom(1.8, 3, 7),
     'line-opacity': levelIs(LEVEL.AVAILABLE, 1, 0)
-  });
-
-  map.addLayer({
-    id: 'arrival', type: 'circle', source: 'arrivals',
-    paint: {
-      'circle-radius': ['interpolate', ['linear'], ['get', 'age'], 0, 3, 1, 26],
-      'circle-color': ['get', 'color'],
-      'circle-opacity': ['interpolate', ['linear'], ['get', 'age'], 0, 0.5, 1, 0],
-      'circle-stroke-color': ['get', 'color'],
-      'circle-stroke-width': 1.5,
-      'circle-stroke-opacity': ['interpolate', ['linear'], ['get', 'age'], 0, 1, 1, 0]
-    }
-  });
-
-  // 走行中の列車。線と同じだけずらせるよう、点も短い線で描く
-  const movingLayer = (id, filter, paint) => map.addLayer({
-    id, filter, type: 'line', source: 'moving', layout: LINE_LAYOUT, paint: { 'line-offset': OFFSET, ...paint }
-  });
-  movingLayer('train-tail', ['==', ['get', 'part'], 'tail'], {
-    'line-color': ['get', 'color'], 'line-width': widthByZoom(2.4, 4, 8), 'line-opacity': ['get', 'opacity']
-  });
-  movingLayer('train-glow', ['==', ['get', 'part'], 'head'], {
-    'line-color': ['get', 'color'], 'line-width': widthByZoom(13, 20, 30), 'line-blur': widthByZoom(9, 14, 20)
-  });
-  movingLayer('train', ['==', ['get', 'part'], 'head'], {
-    'line-color': '#fff', 'line-width': widthByZoom(4.5, 6.5, 11)
   });
 
   map.addLayer({
@@ -363,40 +346,126 @@ function setLevel(source, id, level) {
   map.setFeatureState({ source, id }, { level });
 }
 
-function drawMap() {
+// 線と駅の明るさ。変わったところだけ地図に伝える
+function drawLevels() {
   if (!ready) return;
   for (const s of segments) setLevel('segments', s.id, levelOf(s.trains));
   for (const s of stations) setLevel('stations', s.index, levelOf(s.trains));
   for (const t of terminals) setLevel('terminals', t.id, levelOf(t.trains));
+}
 
-  const moving = [];
-  const arrivals = [];
+// 走行中の列車は、なめらかに動くよう地図に重ねた canvas に直接描く
+const trainCanvas = document.createElement('canvas');
+trainCanvas.id = 'trains';
+map.getCanvasContainer().append(trainCanvas);
+const pen = trainCanvas.getContext('2d');
+const glows = new Map();
+
+function glowOf(color) {
+  if (!glows.has(color)) {
+    const image = document.createElement('canvas');
+    image.width = image.height = 64;
+    const g = image.getContext('2d');
+    const gradient = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gradient.addColorStop(0, color);
+    gradient.addColorStop(0.35, `${color}99`);
+    gradient.addColorStop(1, `${color}00`);
+    g.fillStyle = gradient;
+    g.fillRect(0, 0, 64, 64);
+    glows.set(color, image);
+  }
+  return glows.get(color);
+}
+
+function resizeTrainCanvas() {
+  const { clientWidth: width, clientHeight: height } = map.getContainer();
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  trainCanvas.width = width * ratio;
+  trainCanvas.height = height * ratio;
+  trainCanvas.style.width = `${width}px`;
+  trainCanvas.style.height = `${height}px`;
+}
+
+function drawTrains() {
+  if (!ready) return;
+  const { clientWidth: width, clientHeight: height } = map.getContainer();
+  const zoom = map.getZoom();
+  const center = maplibregl.MercatorCoordinate.fromLngLat(map.getCenter());
+  const scale = 512 * 2 ** zoom;   // 地図は回転も傾きもしないので、位置は掛け算だけで決まる
+  const kmPerPixel = 40075 * Math.cos(map.getCenter().lat * Math.PI / 180) / scale;
+  const gap = sizeAt(zoom, SLOT_GAP);
+  const tailWidth = sizeAt(zoom, [2.4, 4, 8]);
+  const dot = sizeAt(zoom, [2.4, 3.4, 5.5]);
+  const glow = sizeAt(zoom, [10, 15, 22]);
+
+  // 線路上の位置を画面の位置にする。前後の向きから、並走する路線のずれも加える
+  const place = (path, km, slot) => {
+    const p = path.point(km, path.world);
+    let x = (p[0] - center.x) * scale + width / 2;
+    let y = (p[1] - center.y) * scale + height / 2;
+    if (slot) {
+      const reach = Math.max(0.05, kmPerPixel * 5);
+      const a = path.point(Math.max(0, km - reach), path.world);
+      const b = path.point(Math.min(path.length, km + reach), path.world);
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      const size = Math.hypot(dx, dy) || 1;
+      x -= dy / size * slot * gap;
+      y += dx / size * slot * gap;
+    }
+    return [x, y];
+  };
+
+  const ratio = trainCanvas.width / width;
+  pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+  pen.clearRect(0, 0, width, height);
+  pen.lineCap = 'butt';   // 丸くすると、つなぎ目が重なって数珠のように見える
+  const heads = [];
   for (const t of trains) {
-    if (!isShown(t) || now < t.dep) continue;
+    if (!isShown(t) || now < t.dep || now >= t.arr + ARRIVAL_MINUTES) continue;
     const { color } = t.route.line;
-    if (now >= t.arr) {
+    const { slot } = t.route;
+    const [x, y] = place(t.path, positionAt(t, now), slot);
+    if (x < -300 || y < -300 || x > width + 300 || y > height + 300) continue;
+
+    if (now >= t.arr) {   // 到着の輪
       const age = (now - t.arr) / ARRIVAL_MINUTES;
-      if (age < 1) arrivals.push(feature('Point', t.path.point(t.km), { color, age }));
+      pen.beginPath();
+      pen.arc(x, y, 3 + 23 * age, 0, Math.PI * 2);
+      pen.fillStyle = pen.strokeStyle = color;
+      pen.globalAlpha = 0.45 * (1 - age);
+      pen.fill();
+      pen.globalAlpha = 1 - age;
+      pen.lineWidth = 1.5;
+      pen.stroke();
       continue;
     }
-    const { slot } = t.route;
-    const head = positionAt(t, now);
-    const marks = [3, 2, 1, 0].map(n => positionAt(t, now - TAIL_MINUTES * n / 3));
-    for (let i = 0; i < 3; i++) {
-      if (marks[i + 1] > marks[i]) {
-        moving.push(feature('LineString', t.path.slice(marks[i], marks[i + 1]), { part: 'tail', color, slot, opacity: [0.25, 0.55, 0.95][i] }));
-      }
+
+    pen.strokeStyle = color;
+    pen.lineWidth = tailWidth;
+    let from = place(t.path, positionAt(t, now - TAIL_MINUTES), slot);
+    for (let i = 1; i <= TAIL_STEPS; i++) {
+      const to = i === TAIL_STEPS ? [x, y] : place(t.path, positionAt(t, now - TAIL_MINUTES * (1 - i / TAIL_STEPS)), slot);
+      pen.globalAlpha = (i / TAIL_STEPS) ** 1.5;
+      pen.beginPath();
+      pen.moveTo(...from);
+      pen.lineTo(...to);
+      pen.stroke();
+      from = to;
     }
-    const from = Math.min(head, t.km - HEAD_KM);
-    moving.push(feature('LineString', t.path.slice(Math.max(0, from), from + HEAD_KM), { part: 'head', color, slot }));
+    heads.push([x, y, color]);
   }
-  map.getSource('moving').setData(collection(moving));
-  map.getSource('arrivals').setData(collection(arrivals));
+  pen.globalAlpha = 1;
+  for (const [x, y, color] of heads) pen.drawImage(glowOf(color), x - glow, y - glow, glow * 2, glow * 2);
+  pen.fillStyle = '#fff';
+  for (const [x, y] of heads) {
+    pen.beginPath();
+    pen.arc(x, y, dot, 0, Math.PI * 2);
+    pen.fill();
+  }
 }
 
 function drawStatus() {
   $('clock').textContent = toClock(now);
-  $('time-slider').value = now;
   $('time-slider').setAttribute('aria-valuetext', toClock(now));
   const shown = trains.filter(isShown);
   const waiting = shown.filter(t => now < t.dep).length;
@@ -407,11 +476,17 @@ function drawStatus() {
 }
 
 function setTime(minutes) {
-  const minuteChanged = Math.floor(minutes) !== Math.floor(now);
+  const before = Math.floor(now);
   now = Math.max(TIME_MIN, Math.min(TIME_MAX, minutes));
-  drawMap();
+  $('time-slider').value = now;
+  drawTrains();
+  if (Math.floor(now) !== before) refresh();   // 時刻表は分単位なので、文字と線の明るさは1分ごとでよい
+}
+
+function refresh() {
+  drawLevels();
   drawStatus();
-  if (minuteChanged) updatePanelStates();
+  updatePanelStates();
 }
 
 // ---------------------------------------------------------------- 情報パネル
@@ -485,7 +560,8 @@ function selectStation(station) {
     $('train-info').classList.add('hidden');
     panelRows = [];
   }
-  setTime(now);
+  refresh();
+  drawTrains();
   fitTo(station && station.trains);
 }
 
@@ -568,15 +644,13 @@ function setPlaying(value) {
 
 function step(time) {
   if (!playing) return;
-  const elapsed = time - lastFrame;
-  if (elapsed >= 30) {   // 毎秒30回ほどに抑える
-    lastFrame = time;
-    // 別のタブを見ていた間は進めない
-    setTime(now + Math.min(elapsed, 200) / 1000 * MINUTES_PER_SECOND);
-    if (now >= TIME_MAX) {
-      setPlaying(false);
-      return;
-    }
+  // 別のタブを見ていた間は進めない
+  const elapsed = Math.max(0, Math.min(time - lastFrame, 200));
+  lastFrame = time;
+  setTime(now + elapsed / 1000 * MINUTES_PER_SECOND);
+  if (now >= TIME_MAX) {
+    setPlaying(false);
+    return;
   }
   requestAnimationFrame(step);
 }
@@ -627,7 +701,11 @@ fitTo(null, false);
 map.on('load', () => {
   addOverlay();
   ready = true;
-  setTime(now);
+  resizeTrainCanvas();
+  refresh();
+  drawTrains();
+  map.on('resize', resizeTrainCanvas);
+  map.on('render', drawTrains);   // 地図を動かしたときも、線とずれないよう同時に描く
   map.on('click', onMapClick);
   map.on('mousemove', event => {
     map.getCanvas().style.cursor = nearestStation(event.point, 20) || routesNear(event.point).length ? 'pointer' : '';
