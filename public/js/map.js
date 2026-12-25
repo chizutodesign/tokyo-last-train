@@ -8,10 +8,12 @@ const TAIL_MINUTES = 3;         // 光の尾の長さ（分）
 const TAIL_STEPS = 12;
 const FADE_MINUTES = 2;         // 到着した列車が薄れて消えるまでの時間（分）
 
-const PIECE_KM = 1;             // 線を消していく単位（km）
-
-// 線・駅・行き先の状態
-const LEVEL = { HIDDEN: 0, DONE: 1, ACTIVE: 2 };
+const LEVEL = {
+  HIDDEN: 0,     // 選んだ駅と関係ない
+  DONE: 1,       // 終電がすべて終わった
+  RUNNING: 2,    // もう乗れないが、まだ走っている
+  AVAILABLE: 3   // まだ乗れる
+};
 
 // 駅をまたいで同じ列車になる、名前の違う路線（上流の路線: 下流の路線）
 const THROUGH_SERVICE = {
@@ -85,7 +87,7 @@ class Path {
 const stations = [];   // { id, name, routes, coord }
 const routes = [];     // { station, line, slot, trains }
 const trains = [];     // { station, route, path, dest, dep, arr, km, stops, joined }
-const segments = [];   // { id, route, from, trains }  線を短く切ったもの
+const segments = [];   // { id, route, trains }  経路を列車の終点ごとに切ったもの
 const terminals = [];  // { id, name, coord, trains }
 
 function buildModel() {
@@ -116,23 +118,17 @@ function buildModel() {
         route.trains.push(train);
         trains.push(train);
       }
-      // 列車が通った後ろから消せるよう、短く区切る。列車の終点でも必ず切る
+      // 遠くまで行く列車が先に終わるので、列車の終点ごとに区切る
       for (const path of paths) {
         const own = route.trains.filter(t => t.path === path);
-        path.cuts = [0];
-        for (const end of [...new Set(own.map(t => t.km))].sort((a, b) => a - b)) {
-          const start = path.cuts[path.cuts.length - 1];
-          const count = Math.max(1, Math.round((end - start) / PIECE_KM));
-          for (let i = 1; i <= count; i++) {
-            const from = path.cuts[path.cuts.length - 1];
-            const to = i === count ? end : start + (end - start) * i / count;
-            segments.push({
-              id: segments.length + 1, route, from,
-              coords: path.slice(from, to),
-              trains: own.filter(t => t.km >= to)
-            });
-            path.cuts.push(to);
-          }
+        let from = 0;
+        for (const km of [...new Set(own.map(t => t.km))].sort((a, b) => a - b)) {
+          segments.push({
+            id: segments.length + 1, route,
+            coords: path.slice(from, km),
+            trains: own.filter(t => t.km >= km)
+          });
+          from = km;
         }
       }
       station.routes.push(route);
@@ -250,7 +246,6 @@ map.touchZoomRotate.disableRotation();
 map.keyboard.disableRotation();
 map.addControl(new maplibregl.AttributionControl({ compact: false }), 'bottom-left');
 
-const LINE_WIDTH = [1.8, 3, 7];
 const levelIs = (level, value, otherwise) =>
   ['case', ['==', ['coalesce', ['feature-state', 'level'], 0], level], value, otherwise];
 // 並走する路線を、拡大するほど離して並べる
@@ -287,30 +282,45 @@ function addOverlay() {
     id, type: 'line', source: 'segments', layout: { 'line-cap': cap, 'line-join': 'round' },
     paint: { 'line-color': ['get', 'color'], 'line-offset': OFFSET, ...paint }
   });
-  // 最後の列車が通り過ぎた区間。路線の形だけ、色なしでうっすら残す
+  // もう乗れない区間。山手線モードと同じく色をなくし、路線の形だけ残す
   segmentLayer('segment-dim', {
-    'line-color': '#8a8a94',
-    'line-width': widthByZoom(0.8, 1, 2),
-    'line-opacity': levelIs(LEVEL.DONE, 0.3, levelIs(LEVEL.HIDDEN, 0.12, 0))
+    'line-color': '#77777f',
+    'line-width': widthByZoom(1, 1.4, 3),
+    'line-opacity': levelIs(LEVEL.RUNNING, 0.4, levelIs(LEVEL.DONE, 0.4, levelIs(LEVEL.HIDDEN, 0.1, 0)))
   });
-  // これから列車が来る区間
+  // まだ乗れる区間
   segmentLayer('segment-glow', {
     'line-width': widthByZoom(5, 9, 18), 'line-blur': widthByZoom(4, 7, 14),
-    'line-opacity': levelIs(LEVEL.ACTIVE, 0.3, 0)
+    'line-opacity': levelIs(LEVEL.AVAILABLE, 0.3, 0)
   });
   segmentLayer('segment', {
-    'line-width': widthByZoom(...LINE_WIDTH),
-    'line-opacity': levelIs(LEVEL.ACTIVE, 1, 0)
+    'line-width': widthByZoom(1.8, 3, 7),
+    'line-opacity': levelIs(LEVEL.AVAILABLE, 1, 0)
   }, 'round');
 
+  // 基準駅
+  const isSelected = (value, otherwise) => ['case', ['boolean', ['feature-state', 'selected'], false], value, otherwise];
+  const radius = (a, b, c) => ['interpolate', ['linear'], ['zoom'], 8, a, 11, b, 15, c];
+  map.addLayer({
+    id: 'station-ring', type: 'circle', source: 'stations',
+    paint: {
+      'circle-radius': radius(9, 13, 18),
+      'circle-color': '#ff0055',
+      'circle-opacity': isSelected(0.3, 0),
+      'circle-stroke-color': '#ff0055',
+      'circle-stroke-width': 2,
+      'circle-stroke-opacity': isSelected(1, 0)
+    }
+  });
   map.addLayer({
     id: 'station', type: 'circle', source: 'stations',
     paint: {
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 2.5, 11, 5, 15, 9],
-      'circle-color': levelIs(LEVEL.ACTIVE, '#fff', '#55555f'),
+      'circle-radius': radius(3, 5.5, 9),
+      'circle-color': levelIs(LEVEL.AVAILABLE, '#fff', isSelected('#fff', '#66666f')),
       'circle-stroke-color': COLORS.land,
       'circle-stroke-width': 1.5,
-      'circle-opacity': levelIs(LEVEL.HIDDEN, 0.35, 1)
+      'circle-opacity': levelIs(LEVEL.HIDDEN, 0.35, 1),
+      'circle-stroke-opacity': levelIs(LEVEL.HIDDEN, 0.35, 1)
     }
   });
   const label = (id, source, extra, paint) => map.addLayer({
@@ -323,11 +333,11 @@ function addOverlay() {
   });
   label('terminal-label', 'terminals', { layout: { 'text-size': 11, 'symbol-sort-key': ['get', 'order'] } }, {
     'text-color': '#c9c9d4',
-    'text-opacity': levelIs(LEVEL.ACTIVE, 1, 0)
+    'text-opacity': levelIs(LEVEL.AVAILABLE, 1, levelIs(LEVEL.RUNNING, 0.4, levelIs(LEVEL.DONE, 0.2, 0)))
   });
-  label('station-label', 'stations', { minzoom: 10, layout: { 'text-size': 13 } }, {
+  label('station-label', 'stations', { layout: { 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 11, 10, 14] } }, {
     'text-color': '#fff',
-    'text-opacity': levelIs(LEVEL.ACTIVE, 1, levelIs(LEVEL.HIDDEN, 0.25, 0.5))
+    'text-opacity': isSelected(1, levelIs(LEVEL.AVAILABLE, 1, levelIs(LEVEL.HIDDEN, 0, 0.5)))
   });
 }
 
@@ -373,11 +383,12 @@ let ready = false;
 
 const isShown = train => (selected ? train.station === selected : !train.joined);
 
-// 条件に合う列車が1本でも残っていれば ACTIVE
-function levelOf(list, remains) {
+function levelOf(list) {
   const shown = selected ? list.filter(t => t.station === selected) : list;
   if (!shown.length) return LEVEL.HIDDEN;
-  return shown.some(remains) ? LEVEL.ACTIVE : LEVEL.DONE;
+  if (shown.some(t => now < t.dep)) return LEVEL.AVAILABLE;
+  if (shown.some(t => now < t.arr)) return LEVEL.RUNNING;
+  return LEVEL.DONE;
 }
 
 const drawnLevels = new Map();
@@ -391,25 +402,9 @@ function setLevel(source, id, level) {
 // 線と駅の明るさ。変わったところだけ地図に伝える
 function drawLevels() {
   if (!ready) return;
-  levelTime = playing ? now + LEVEL_AHEAD : now;
-  const position = new Map(trains.map(t => [t, positionAt(t, levelTime)]));
-  for (const s of segments) setLevel('segments', s.id, levelOf(s.trains, t => position.get(t) <= s.from));
-  for (const s of stations) setLevel('stations', s.index, levelOf(s.trains, t => now < t.dep));
-  for (const t of terminals) setLevel('terminals', t.id, levelOf(t.trains, x => now < x.arr));
-}
-
-// 地図の描き直しは重いので、再生中は毎秒3回ほどにまとめる。
-// その間に列車が通る線は先に地図から消しておき、まだ通っていない分を drawTrains が描く
-const LEVEL_INTERVAL = 300;   // ミリ秒
-const LEVEL_AHEAD = LEVEL_INTERVAL / 1000 * MINUTES_PER_SECOND * 1.4;
-let levelTime = TIME_MIN;
-let levelTimer = null;
-function scheduleLevels() {
-  levelTimer ??= setTimeout(() => {
-    levelTimer = null;
-    drawLevels();
-    drawTrains();
-  }, playing ? LEVEL_INTERVAL : 80);
+  for (const s of segments) setLevel('segments', s.id, levelOf(s.trains));
+  for (const s of stations) setLevel('stations', s.index, levelOf(s.trains));
+  for (const t of terminals) setLevel('terminals', t.id, levelOf(t.trains));
 }
 
 // 走行中の列車は、なめらかに動くよう地図に重ねた canvas に直接描く
@@ -452,7 +447,6 @@ function drawTrains() {
   const scale = 512 * 2 ** zoom;   // 地図は回転も傾きもしないので、位置は掛け算だけで決まる
   const kmPerPixel = 40075 * Math.cos(map.getCenter().lat * Math.PI / 180) / scale;
   const gap = sizeAt(zoom, SLOT_GAP);
-  const lineWidth = sizeAt(zoom, LINE_WIDTH);
   const tailWidth = sizeAt(zoom, [2.4, 4, 8]);
   const dot = sizeAt(zoom, [2.4, 3.4, 5.5]);
   const glow = sizeAt(zoom, [10, 15, 22]);
@@ -483,22 +477,8 @@ function drawTrains() {
     if (!isShown(t) || now < t.dep || now >= t.arr + FADE_MINUTES) continue;
     const { color } = t.route.line;
     const { slot } = t.route;
-    const km = positionAt(t, now);
-    const [x, y] = place(t.path, km, slot);
+    const [x, y] = place(t.path, positionAt(t, now), slot);
     if (x < -300 || y < -300 || x > width + 300 || y > height + 300) continue;
-
-    // 地図から先に消した区間のうち、列車がまだ通っていない分
-    if (km < t.km) {
-      const next = t.path.cuts.find(c => c > Math.max(km, positionAt(t, levelTime))) ?? t.km;
-      pen.globalAlpha = 1;
-      pen.strokeStyle = color;
-      pen.lineWidth = lineWidth;
-      pen.beginPath();
-      pen.moveTo(x, y);
-      for (let i = t.path.indexAt(km) + 1; t.path.at[i] < next; i++) pen.lineTo(...place(t.path, t.path.at[i], slot));
-      pen.lineTo(...place(t.path, next, slot));
-      pen.stroke();
-    }
 
     const fade = Math.min(1, 1 - (now - t.arr) / FADE_MINUTES);
     pen.strokeStyle = color;
@@ -536,7 +516,7 @@ function drawStatus() {
   const waiting = shown.filter(t => now < t.dep).length;
   const running = shown.filter(t => now >= t.dep && now < t.arr).length;
   $('status').textContent = waiting || running
-    ? `これから発車 ${waiting}本 ・ 走行中 ${running}本`
+    ? `${selected ? `${selected.name}から` : ''}まだ乗れる終電 ${waiting}本 ・ 走行中 ${running}本`
     : 'すべての終電が到着しました';
 }
 
@@ -545,11 +525,11 @@ function setTime(minutes) {
   now = Math.max(TIME_MIN, Math.min(TIME_MAX, minutes));
   $('time-slider').value = now;
   drawTrains();
-  scheduleLevels();
-  if (Math.floor(now) !== Math.floor(before)) refresh();   // 時刻表は分単位なので、文字は1分ごとでよい
+  if (Math.floor(now) !== Math.floor(before)) refresh();   // 時刻表は分単位なので、文字と線の色は1分ごとでよい
 }
 
 function refresh() {
+  drawLevels();
   drawStatus();
   updatePanelStates();
 }
@@ -617,6 +597,8 @@ function closePanel() {
 // ---------------------------------------------------------------- 駅の選択
 
 function selectStation(station) {
+  if (ready && selected) map.setFeatureState({ source: 'stations', id: selected.index }, { selected: false });
+  if (ready && station) map.setFeatureState({ source: 'stations', id: station.index }, { selected: true });
   selected = station;
   $('station-select').value = station ? station.id : '';
   if (station) {
@@ -626,7 +608,6 @@ function selectStation(station) {
     panelRows = [];
   }
   updateTerminalIcons();
-  drawLevels();
   refresh();
   drawTrains();
   fitTo(station && station.trains);
@@ -721,7 +702,6 @@ function setPlaying(value) {
   button.setAttribute('aria-label', playing ? '一時停止' : '再生');
   button.querySelector('.play-icon').style.display = playing ? 'none' : 'block';
   button.querySelector('.pause-icon').style.display = playing ? 'block' : 'none';
-  scheduleLevels();
   if (playing) {
     if (now >= TIME_MAX) setTime(TIME_MIN);
     lastFrame = performance.now();
@@ -835,7 +815,6 @@ map.on('load', () => {
   ready = true;
   loadIcons();
   resizeTrainCanvas();
-  drawLevels();
   refresh();
   drawTrains();
   map.on('resize', resizeTrainCanvas);
