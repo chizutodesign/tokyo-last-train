@@ -679,7 +679,7 @@ input[type=range]::-moz-range-thumb {
   #title-container { width: calc(100% - 40px); padding: 12px 15px; }
   #title-container h1 { font-size: 2rem; letter-spacing: 0.25em; }
   #title-container h2 { font-size: 0.7rem; letter-spacing: 0.6em; }
-  #back-btn { left: 15px; font-size: 13px; padding: 8px 14px; }
+  #back-btn { left: 20px; font-size: 13px; padding: 8px 14px; }
   #zoom-controls { top: 110px; right: 20px; }
   #info-btn { bottom: 20px; right: 20px; width: 36px; height: 36px; font-size: 18px; }
   .mode-detail #info-btn, .mode-yamanote #info-btn { bottom: 140px; }

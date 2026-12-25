@@ -340,8 +340,8 @@ input[type=range]::-moz-range-thumb {
 #map-tools {
   position: absolute;
   bottom: 100%;
-  left: 0;
-  right: 0;
+  left: -1px;   /* パネルの枠線の分 */
+  right: -1px;
   margin-bottom: 10px;
   display: flex;
   align-items: center;
@@ -653,7 +653,7 @@ input[type=range]::-moz-range-thumb {
 
   #train-info {
     top: 232px;
-    left: 15px;
+    left: 20px;
     max-height: calc(100dvh - 432px);
   }
   /* 出典は操作パネルに隠れないよう、すぐ上に出す */
@@ -695,8 +695,8 @@ input[type=range]::-moz-range-thumb {
   #train-info {
     top: auto;
     bottom: calc(204px + env(safe-area-inset-bottom, 0px));
-    left: 10px;
-    right: 10px;
+    left: 20px;
+    right: 20px;
     width: auto;
     max-height: min(32dvh, 100dvh - 460px);
   }
