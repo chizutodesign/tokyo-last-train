@@ -4,6 +4,8 @@
 const TIME_MIN = 23 * 60;
 const TIME_MAX = 25 * 60 + 30;
 const MINUTES_PER_SECOND = 20;  // 再生の速さ。山手線モードと同じ
+const WAIT_MINUTES = 5;         // 発車の何分前から、駅に列車を出すか
+const WAIT_FADE = 2.5;          // それが出始めてから、駅の点いっぱいに広がるまで（分）
 const TAIL_MINUTES = 3;         // 光の尾の長さ（分）
 const GLOW_MINUTES = 10;         // 終点に着いてから、列車が光って消えるまで
 const GLOW_RADIUS = [14, 27, 48]; // その光の広がり（px。縮尺ごと）
@@ -270,6 +272,15 @@ const feature = (type, coordinates, properties, id) =>
 
 // 引いた地図では都心が混み合うため、駅名は主要駅と郊外の行き先だけにする。拡大するとすべて出す
 const MAJOR_STATIONS = ['新宿', '渋谷', '池袋', '上野', '東京', '品川', '横浜', '北千住', '赤羽'];
+
+// 駅の白い点の半径（px。ズーム8.5・11・15のとき）。引いた地図では、主要駅だけ大きくする
+const STATION_SIZE = { major: [2.8, 5.5, 9], minor: [1.7, 5.5, 9] };
+
+function stationSize(zoom, station) {
+  const [a, b, c] = MAJOR_STATIONS.includes(station.name) ? STATION_SIZE.major : STATION_SIZE.minor;
+  if (zoom <= 11) return a + (b - a) * Math.max(0, (zoom - 8.5) / 2.5);
+  return b + (c - b) * Math.min(1, (zoom - 11) / 4);
+}
 const ALL_LABELS_ZOOM = 10;
 const CENTRAL_AREA = { coord: [139.735, 35.69], km: 12.5 };
 
@@ -379,7 +390,7 @@ function addOverlay() {
   }, 'round');
 
   // 基準駅
-  const radius = (a, b, c) => ['interpolate', ['linear'], ['zoom'], 8.5, a, 11, b, 15, c];
+  const radius = (a, b, c) => ['interpolate', ['linear'], ['zoom'], 8.5, a, 11, b, 15, c];   // stationSize() と同じ
   map.addLayer({
     id: 'station-ring', type: 'circle', source: 'stations',
     paint: {
@@ -394,7 +405,7 @@ function addOverlay() {
   map.addLayer({
     id: 'station', type: 'circle', source: 'stations',
     paint: {
-      'circle-radius': radius(['case', ['get', 'major'], 2.8, 1.7], 5.5, 9),
+      'circle-radius': radius(['case', ['get', 'major'], STATION_SIZE.major[0], STATION_SIZE.minor[0]], ...STATION_SIZE.major.slice(1)),
       'circle-color': levelIs(LEVEL.AVAILABLE, '#fff', isSelected('#fff', '#66666f')),
       'circle-stroke-color': COLORS.land,
       'circle-stroke-width': radius(0.8, 1.5, 1.5),
@@ -507,6 +518,30 @@ function resizeTrainCanvas() {
   trainCanvas.style.height = `${height}px`;
 }
 
+// もうすぐ発車する列車。駅の白い点の中を、路線の色で塗る。何本かあるときは円グラフのように分ける
+function drawWaiting(zoom, center, scale, width, height) {
+  for (const station of stations) {
+    const waiting = trains
+      .filter(t => t.station === station && isShown(t) && now < t.dep && now > t.dep - WAIT_MINUTES)
+      .map(t => ({ color: t.route.line.color, share: Math.min(1, (now - (t.dep - WAIT_MINUTES)) / WAIT_FADE) }));
+    if (!waiting.length) continue;
+    const { x, y } = maplibregl.MercatorCoordinate.fromLngLat(station.coord);
+    const at = [(x - center.x) * scale + width / 2, (y - center.y) * scale + height / 2];
+    const radius = Math.max(1.8, stationSize(zoom, station) * 0.72) * Math.max(...waiting.map(w => w.share));
+    const total = waiting.reduce((sum, w) => sum + w.share, 0);
+    let angle = -Math.PI / 2;
+    for (const { color, share } of waiting) {
+      const end = angle + share / total * Math.PI * 2;
+      pen.beginPath();
+      if (waiting.length > 1) pen.moveTo(...at);
+      pen.arc(...at, radius, angle, end);
+      pen.fillStyle = color;
+      pen.fill();
+      angle = end;
+    }
+  }
+}
+
 function drawTrains() {
   if (!ready) return;
   const { clientWidth: width, clientHeight: height } = map.getContainer();
@@ -558,6 +593,8 @@ function drawTrains() {
   }
 
   pen.globalAlpha = 1;
+
+  drawWaiting(zoom, center, scale, width, height);
 
   // 影、軌跡、列車の順に重ねる
   const running = trains
