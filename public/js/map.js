@@ -5,10 +5,9 @@ const TIME_MIN = 23 * 60;
 const TIME_MAX = 25 * 60 + 30;
 const MINUTES_PER_SECOND = 10;  // 再生の速さ
 const TAIL_MINUTES = 3;         // 光の尾の長さ（分）
-const GLOW_MINUTES = 11;         // 終点に着いてから、駅の光が広がって消えるまで
+const GLOW_MINUTES = 13;         // 終点に着いてから、駅の光が広がって消えるまで
 const GLOW_MINUTES_LIVE = 0.1;   // 同じく LIVE のとき（6秒）
-// 光の減り方（中心からの距離、濃さ）。中心のすぐ外で急に弱まり、裾が長く残る
-const GLOW_FALLOFF = [[0, 1], [0.08, 0.8], [0.18, 0.55], [0.32, 0.33], [0.5, 0.16], [0.72, 0.05], [1, 0]];
+const GLOW_RAYS = new URLSearchParams(location.search).get('glow') === 'rays';   // 比較用（公開前に外す）
 const SHADOW = [[3, 0.15], [2, 0.2], [1, 0.25]];   // 列車の影（広がりpx、濃さ）
 const TAIL_STEPS = 12;
 const FADE_MINUTES = 2;         // 到着した列車が薄れて消えるまでの時間（分）
@@ -435,18 +434,6 @@ function resizeTrainCanvas() {
   trainCanvas.style.height = `${height}px`;
 }
 
-function drawGlow(x, y, radius, color, light) {
-  const glow = pen.createRadialGradient(x, y, 0, x, y, radius);
-  for (const [at, strength] of GLOW_FALLOFF) {
-    glow.addColorStop(at, color + Math.round(strength * 255).toString(16).padStart(2, '0'));
-  }
-  pen.globalAlpha = light;
-  pen.fillStyle = glow;
-  pen.beginPath();
-  pen.arc(x, y, radius, 0, Math.PI * 2);
-  pen.fill();
-}
-
 function drawTrains() {
   if (!ready) return;
   const { clientWidth: width, clientHeight: height } = map.getContainer();
@@ -539,21 +526,14 @@ function drawTrains() {
     pen.fill();
   }
 
-  // 列車が着いた駅の光。白く強く光り、路線の色でにじみながら広がって消える
-  const glowSize = sizeAt(zoom, [44, 68, 110]);
+  // 列車が着いた駅の光（glow.js）
+  const glowSize = sizeAt(zoom, [38, 66, 115]);
   const glowMinutes = live ? GLOW_MINUTES_LIVE : GLOW_MINUTES;
-  pen.globalCompositeOperation = 'lighter';   // 光どうしが重なると明るくなる
   for (const t of trains) {
     const since = (now - t.arr) / glowMinutes;
     if (!isShown(t) || since < 0 || since >= 1) continue;
-    const [x, y] = place(t.path, t.km, t.route.slot);
-    const rest = 1 - since;
-    const rise = Math.min(1, since / 0.06);
-    const spread = 0.2 + 0.8 * (1 - rest ** 2.5);   // 初めは速く、だんだんゆっくり広がる
-    drawGlow(x, y, glowSize * spread, t.route.line.color, rise * rest ** 1.2);
-    drawGlow(x, y, glowSize * 0.35 * spread, '#ffffff', rise * rest ** 3);
+    Glow.draw(pen, ...place(t.path, t.km, t.route.slot), glowSize, t.route.line.color, since, { rays: GLOW_RAYS, turn: t.km });
   }
-  pen.globalCompositeOperation = 'source-over';
   pen.globalAlpha = 1;
 }
 
@@ -877,6 +857,7 @@ Promise.all([new Promise(resolve => map.once('load', resolve)), labelMapLoaded])
   addLabels(labelMap, true);
   followMap();
   ready = true;
+  Glow.prepare(routes.map(r => r.line.color), GLOW_RAYS);
   resizeTrainCanvas();
   refresh();
   drawTrains();

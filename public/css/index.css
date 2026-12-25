@@ -425,7 +425,7 @@ input[type=range]::-moz-range-thumb {
 /* 戻るボタン */
 #back-btn {
   position: absolute;
-  top: 86px; left: 30px;
+  top: 156px; left: 30px;
   padding: 10px 20px;
   background: rgba(0, 0, 0, 0.6);
   border: 1px solid #444; border-radius: 30px;
@@ -666,8 +666,8 @@ input[type=range]::-moz-range-thumb {
 #fw-lines:has(.train-group:hover) .train-group:not(:hover) { opacity: 0.25; }
 #yamanote-lines:has(.train-group:hover) .train-group:not(:hover) { opacity: 0.25; }
 
-@media (max-width: 1140px) {
-  #back-btn { top: 160px; }
+@media (max-width: 768px) {
+  #back-btn { top: 232px; }
 }
 
 /* ========== スマホ対応 (Media Query) ========== */

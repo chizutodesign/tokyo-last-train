@@ -239,10 +239,10 @@ input[type=range]::-moz-range-thumb {
 /* 終電情報パネル */
 #train-info {
   position: absolute;
-  top: 90px;
+  top: 156px;   /* 画面の切り替えの下 */
   left: 30px;
   width: 310px;
-  max-height: calc(100dvh - 160px);
+  max-height: calc(100dvh - 216px);
   display: flex;
   flex-direction: column;
   background: rgba(0, 0, 0, 0.7);
@@ -521,6 +521,14 @@ input[type=range]::-moz-range-thumb {
 }
 
 /* レスポンシブ */
+@media (max-width: 768px) {
+  #train-info {
+    top: 232px;
+    left: 15px;
+    max-height: calc(100dvh - 292px);
+  }
+}
+
 @media (max-width: 600px) {
   #title-container h1 {
     font-size: 1.5rem;
