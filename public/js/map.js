@@ -97,9 +97,10 @@ const segments = [];   // { id, route, trains }  経路を列車の終点ごと�
 const terminals = [];  // { id, name, coord, trains }
 
 function buildModel() {
+  for (const list of [stations, routes, trains, segments, terminals]) list.length = 0;
   for (const s of LOADED_DATA.stations) {
     const station = { id: s.id, name: s.name, routes: [] };
-    for (const line of s.lines) {
+    for (const line of DayType.linesOf(s)) {
       const shape = ROUTES[`${s.id}|${line.name}`];
       if (!shape) {
         console.warn(`経路がありません: ${s.name} ${line.name}（scripts/build_routes.py を実行してください）`);
@@ -155,6 +156,7 @@ function buildModel() {
     }
     terminal.trains.push(t);
   }
+  for (const place of [...stations, ...terminals]) place.anchors = anchorKey(place.coord);
 }
 
 // 新宿と中野の大月行きのように、1本の列車が複数の駅に載っているものをまとめる
@@ -351,23 +353,18 @@ function anchorExpression(list) {
   return ['match', ['get', 'anchors'], ...keys.flatMap(key => [key, value(key)]), value(LABEL_SIDES.map(side => side[1]).join(' '))];
 }
 
+const stationData = () => collection(stations.map(s => feature('Point', s.coord, { name: s.name, anchors: s.anchors, major: MAJOR_STATIONS.includes(s.name) }, s.index)));
+const terminalData = () => collection(terminals.map(t => feature('Point', t.coord, { name: t.name, anchors: t.anchors, central: isCentral(t.coord), order: -Math.max(...t.trains.map(x => x.km)) }, t.id)));
+const segmentData = () => collection(segments.map(s =>
+  feature('LineString', s.coords, { color: s.route.line.color, slot: s.route.slot, route: routes.indexOf(s.route) }, s.id)));
+
 function addStationSources(target) {
-  target.addSource('stations', {
-    type: 'geojson',
-    data: collection(stations.map(s => feature('Point', s.coord, { name: s.name, anchors: s.anchors, major: MAJOR_STATIONS.includes(s.name) }, s.index)))
-  });
-  target.addSource('terminals', {
-    type: 'geojson',
-    data: collection(terminals.map(t => feature('Point', t.coord, { name: t.name, anchors: t.anchors, central: isCentral(t.coord), order: -Math.max(...t.trains.map(x => x.km)) }, t.id)))
-  });
+  target.addSource('stations', { type: 'geojson', data: stationData() });
+  target.addSource('terminals', { type: 'geojson', data: terminalData() });
 }
 
 function addOverlay() {
-  map.addSource('segments', {
-    type: 'geojson',
-    data: collection(segments.map(s =>
-      feature('LineString', s.coords, { color: s.route.line.color, slot: s.route.slot, route: routes.indexOf(s.route) }, s.id)))
-  });
+  map.addSource('segments', { type: 'geojson', data: segmentData() });
   addStationSources(map);
 
   const segmentLayer = (id, paint, cap = 'butt') => map.addLayer({
@@ -802,6 +799,37 @@ function fitTo(list, animate = true) {
   });
 }
 
+// 平日・土休日を切り替える。時刻・表示範囲・選んでいる駅はそのままにする
+function changeDay() {
+  if (live && DayType.current !== DayType.today()) setLive(false);
+  const station = selected && selected.id;
+  buildModel();
+  selected = station ? stations.find(s => s.id === station) : null;
+  if (selected) {
+    const scroll = $('train-list').scrollTop;
+    showPanel(`${selected.name}の終電`, selected.routes, false);
+    $('train-list').scrollTop = scroll;
+  } else {
+    closePanel();   // 路線の時刻を出していたときは、古い内容なので閉じる
+  }
+  if (ready) {
+    drawnLevels.clear();
+    for (const target of [map, labelMap]) {
+      const sources = { stations: stationData(), terminals: terminalData(), ...(target === map && { segments: segmentData() }) };
+      for (const [source, data] of Object.entries(sources)) {
+        target.removeFeatureState({ source });
+        target.getSource(source).setData(data);
+      }
+      target.setLayoutProperty('station-label', 'text-variable-anchor-offset', anchorExpression(stations));
+      target.setLayoutProperty('terminal-label', 'text-variable-anchor-offset', anchorExpression(terminals));
+    }
+    if (selected) setState('stations', selected.index, { selected: true });
+    filterLabels();
+  }
+  refresh();
+  drawTrains();
+}
+
 function nearestStation(point, radius) {
   let best = null, distance = radius;
   for (const s of stations) {
@@ -916,6 +944,7 @@ function syncLive() {
 
 function setLive(value) {
   if (live === value) return;
+  if (value) DayType.set(DayType.today());
   if (value) setPlaying(false);
   live = value;
   clearInterval(liveTimer);
@@ -1027,6 +1056,7 @@ function setupControls() {
 }
 
 buildModel();
+DayType.onChange(changeDay);
 setupControls();
 updateLiveButton();
 // 終電の時間帯に開いたときは、いまの時刻から始める
@@ -1035,7 +1065,6 @@ drawStatus();
 fitTo(null, false);
 
 Promise.all([new Promise(resolve => map.once('load', resolve)), labelMapLoaded]).then(() => {
-  for (const place of [...stations, ...terminals]) place.anchors = anchorKey(place.coord);
   addOverlay();
   addStationSources(labelMap);
   addLabels(labelMap, true);

@@ -248,6 +248,9 @@ svg, svg text, svg * {
   color: #fff;
 }
 
+/* 駅を選ぶ画面には時刻が出ないので、ダイヤの切り替えも隠す */
+body:not(.mode-detail, .mode-yamanote) #day-switch { visibility: hidden; }
+
 /* 山手線モード時のギャラクシーレイヤー非表示 */
 .mode-yamanote #galaxy-layer { opacity: 0; pointer-events: none; }
 

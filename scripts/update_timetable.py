@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""公式の時刻表と public/data.js の終電を照合し、必要なら書き換える（平日ダイヤ）。
+"""公式の時刻表と public/data.js の終電を照合し、必要なら書き換える（平日・土休日ダイヤ）。
 
     python3 scripts/update_timetable.py           # 差分の表示だけ
     python3 scripts/update_timetable.py --write   # data.js を更新
@@ -8,7 +8,7 @@
 対象: JR東日本（公式サイト）と都営（ODPTのGTFS、APIキー不要）。
 東京メトロ・つくばエクスプレス・りんかい線・横浜市営地下鉄・ゆりかもめと、
 京王・東急・西武・東武・相鉄は、ODPTから
-ダウンロードしたJSON（DIR以下の Ginza-Weekday.json など）を渡したときだけ照合する。
+ダウンロードしたJSON（DIR以下の Ginza-Weekday.json と Ginza-SaturdayHoliday.json など）を渡したときだけ照合する。
 データに到着時刻がないもの（他社直通と駅時刻表の路線）は、発車時刻だけを比べる。
 """
 import argparse
@@ -78,9 +78,17 @@ TOEI_LINES = {
 # 特急料金が必要な列車は終電に数えない
 PAID_TRAINS = {"odpt.TrainType:Seibu.LimitedExpress"}
 
+# data.js の一覧の名前: (JRのページの列, ODPTの曜日, GTFSでその曜日とみなす列)
+DAYS = {
+    "trains": ("weekday", "Weekday", ("monday",)),
+    "holiday": ("holiday", "SaturdayHoliday", ("saturday", "sunday")),
+}
+DAY_NAMES = {"trains": "平日", "holiday": "土休日"}
+
 TX_DESTS = {"守谷": "MIR.TsukubaExpress.Moriya", "つくば": "MIR.TsukubaExpress.Tsukuba"}
 
-# (駅ID, 路線名): (ファイル名, 発車駅, {行き先: ODPTの駅ID})
+# (駅ID, 路線名): (平日のファイル名, 発車駅, {行き先: ODPTの駅ID})
+# 土休日は、ファイル名の Weekday を SaturdayHoliday に読み替える（Station- などは平日と同じファイル）
 ODPT_LINES = {
     ("shinjuku", "東京メトロ丸ノ内線"): ("Marunouchi-Weekday", "Shinjuku", {
         "中野坂上": "TokyoMetro.Marunouchi.NakanoSakaue", "荻窪": "TokyoMetro.Marunouchi.Ogikubo"}),
@@ -92,6 +100,7 @@ ODPT_LINES = {
     ("ueno", "東京メトロ日比谷線"): ("Hibiya-Weekday", "Ueno", {
         "竹ノ塚": "Tobu.TobuSkytree.Takenotsuka", "北春日部": "Tobu.TobuSkytree.KitaKasukabe"}),
     ("komagome", "東京メトロ南北線"): ("Namboku-Weekday", "Komagome", {
+        "赤羽岩淵": "TokyoMetro.Namboku.AkabaneIwabuchi",
         "鳩ケ谷": "SaitamaRailway.SaitamaRailway.Hatogaya", "浦和美園": "SaitamaRailway.SaitamaRailway.UrawaMisono"}),
     ("ikebukuro", "東京メトロ有楽町線"): ("Yurakucho-Weekday", "Ikebukuro", {"和光市": "TokyoMetro.Yurakucho.Wakoshi"}),
     ("ikebukuro", "東京メトロ副都心線"): ("Fukutoshin-Weekday", "Ikebukuro", {"和光市": "TokyoMetro.Fukutoshin.Wakoshi"}),
@@ -108,7 +117,7 @@ ODPT_LINES = {
     ("yokohama", "横浜市営地下鉄ブルーライン（湘南台方面）"): ("YokohamaBlue-Train-Weekday", "Yokohama", {
         "上永谷": "YokohamaMunicipal.Blue.Kaminagaya", "湘南台": "YokohamaMunicipal.Blue.Shonandai"}),
     ("yokohama", "横浜市営地下鉄ブルーライン（あざみ野方面）"): ("YokohamaBlue-Train-Weekday", "Yokohama", {
-        "あざみ野": "YokohamaMunicipal.Blue.Azamino"}),
+        "新羽": "YokohamaMunicipal.Blue.Nippa", "あざみ野": "YokohamaMunicipal.Blue.Azamino"}),
     # ここから下は「公共交通オープンデータチャレンジ2026」限定データ（2027年3月12日まで）。
     # 京王本線は京王八王子への直通終電がなく、高幡不動での乗り換えを含めて掲載しているため対象外
     ("shinjuku", "京王新線"): ("Train-Keio.KeioNew-Weekday", "Shinjuku", {"桜上水": "Keio.Keio.Sakurajosui"}),
@@ -177,12 +186,24 @@ def jr_train(path):
     return stops
 
 
-def jr_last(code, wanted, board_at, dests):
+def jr_departures(page):
+    """駅時刻表の [(時刻, 列車ページ)]。「◆」は特定の日だけの運転なので除く"""
+    for hour, body in re.findall(r'<tr id="time_(\d+)">(.*?)</tr>', page, re.S):
+        for misc, train in re.findall(r'<div class="timetable_time"[^>]*data-misc="([^"]*)"[^>]*>(.*?)</div>', body, re.S):
+            href = re.search(r"\.\./\.\./(train/\d+/\d+\.html)", train)
+            minute = re.search(r'class="minute">\D*?(?:<[^>]*>)?(\d+)', train)
+            if "◆" not in misc and href and minute:
+                yield to_min(f"{hour}:{minute[1]}"), href[1]
+
+
+def jr_last(code, wanted, board_at, dests, day):
     index = jr_page(f"timetable/list{code}.html")
-    rows = re.findall(
-        r'<tr>\s*<th>([^<]*)</th>\s*<td>([^<]*)</td>\s*<td class="weekday"><a href="\.\./([^"]*)"',
-        index,
-    )
+    rows = []
+    for row in re.findall(r"<tr>(.*?)</tr>", index, re.S):
+        head = re.search(r"<th>([^<]*)</th>\s*<td>([^<]*)</td>", row)
+        link = re.search(rf'<td class="{DAYS[day][0]}"><a href="\.\./([^"]*)"', row)
+        if head and link:
+            rows.append((head[1], head[2], link[1]))
     found = {}
     for line_part, dir_part in wanted:
         paths = [p for line, direction, p in rows if line_part in line and dir_part in direction]
@@ -190,10 +211,7 @@ def jr_last(code, wanted, board_at, dests):
             raise SystemExit(f"JRの時刻表を特定できません: {code} {line_part} {dir_part} → {len(paths)}件")
         page = jr_page(paths[0])
         base = paths[0].split("/")[0]
-        trains = []
-        for hour, body in re.findall(r'<tr id="time_(\d+)">(.*?)</tr>', page, re.S):
-            for href, minute in re.findall(r'\.\./\.\./(train/\d+/\d+\.html).*?class="minute">(\d+)', body, re.S):
-                trains.append((to_min(f"{hour}:{minute}"), f"{base}/{href}"))
+        trains = [(dep, f"{base}/{href}") for dep, href in jr_departures(page)]
         for dep, path in sorted(trains, reverse=True):
             if dep < 22 * 60 + 30 or all(d in found for d in dests):
                 break
@@ -210,7 +228,7 @@ def jr_last(code, wanted, board_at, dests):
 
 
 @lru_cache(maxsize=None)
-def load_gtfs(url):
+def load_gtfs(url, column):
     archive = zipfile.ZipFile(io.BytesIO(fetch(url)))
 
     def read(name):
@@ -218,8 +236,8 @@ def load_gtfs(url):
 
     stops = {r["stop_id"]: r["stop_name"] for r in read("stops")}
     routes = {r["route_id"]: r["route_long_name"] or r["route_short_name"] for r in read("routes")}
-    weekday = {r["service_id"] for r in read("calendar") if r["monday"] == "1"}
-    trips = {r["trip_id"]: routes[r["route_id"]] for r in read("trips") if r["service_id"] in weekday}
+    services = {r["service_id"] for r in read("calendar") if r[column] == "1"}
+    trips = {r["trip_id"]: routes[r["route_id"]] for r in read("trips") if r["service_id"] in services}
     times = collections.defaultdict(list)
     for r in read("stop_times"):
         # 時刻が両方空の行は通過駅
@@ -241,9 +259,15 @@ def load_gtfs(url):
     return result
 
 
-def gtfs_last(url, route, origin, dests):
+def gtfs_last(url, route, origin, dests, day):
+    # 土曜と日曜で違うときは、早いほうを終電とする
+    by_day = [gtfs_last_on(url, route, origin, dests, column) for column in DAYS[day][2]]
+    return {d: min(found[d] for found in by_day) for d in dests if all(d in found for found in by_day)}
+
+
+def gtfs_last_on(url, route, origin, dests, column):
     found = {}
-    for trip in load_gtfs(url)[route]:
+    for trip in load_gtfs(url, column)[route]:
         dest, arr, _ = trip[-1]
         for name, _, dep in trip[:-1]:
             if name == origin and dest in dests and dep > found.get(dest, (0,))[0]:
@@ -251,10 +275,10 @@ def gtfs_last(url, route, origin, dests):
     return found
 
 
-def odpt_departures(item, origin):
+def odpt_departures(item, origin, day):
     """列車時刻表・駅時刻表の1件から、originの (発車, 行き先, 到着またはNone) を取り出す"""
     if item["@type"] == "odpt:StationTimetable":
-        if item["odpt:station"].endswith("." + origin) and item["odpt:calendar"].endswith(":Weekday"):
+        if item["odpt:station"].endswith("." + origin) and item["odpt:calendar"].endswith(":" + DAYS[day][1]):
             for train in item["odpt:stationTimetableObject"]:
                 if train.get("odpt:trainType") in PAID_TRAINS or "odpt:destinationStation" not in train:
                     continue
@@ -269,15 +293,19 @@ def odpt_departures(item, origin):
             yield to_min(stop["odpt:departureTime"]), goal, arrival
 
 
-def odpt_last(path, origin, dests):
+def odpt_last(path, origin, dests, day):
     names = {f"odpt.Station:{station}": name for name, station in dests.items()}
     found = {}
     for item in json.loads(path.read_text(encoding="utf-8-sig")):
-        for dep, goal, arrival in odpt_departures(item, origin):
+        for dep, goal, arrival in odpt_departures(item, origin, day):
             dest = names.get(goal)
             if dest and dep > found.get(dest, (0,))[0]:
                 found[dest] = (dep, arrival)
     return found
+
+
+def odpt_file(name, day):
+    return name.replace("-Weekday", "-" + DAYS[day][1])
 
 
 def main():
@@ -287,60 +315,62 @@ def main():
     args = parser.parse_args()
     # JSONがそろっている路線だけを対象にする
     files = {p.stem: p for p in args.odpt.rglob("*.json")} if args.odpt else {}
-    odpt_keys = [key for key, (name, *_) in ODPT_LINES.items() if name in files]
-    if args.odpt and len(odpt_keys) < len(ODPT_LINES):
-        missing = sorted({name for name, *_ in ODPT_LINES.values()} - files.keys())
-        print("JSONがないため照合しない:", ", ".join(missing))
+    needed = {odpt_file(name, day) for name, *_ in ODPT_LINES.values() for day in DAYS}
+    if args.odpt and needed - files.keys():
+        print("JSONがないため照合しない:", ", ".join(sorted(needed - files.keys())))
 
     lines = DATA.read_text(encoding="utf-8").split("\n")
     # data.js を行単位で読み、書式を保ったまま時刻だけ差し替える
-    station = line = None
-    targets = collections.defaultdict(dict)
+    station = line = day = None
+    targets = collections.defaultdict(dict)   # (駅ID, 路線名, 一覧の名前): {行き先: 行番号}
     for i, text in enumerate(lines):
         if m := re.search(r'"id":\s*"([^"]+)"', text):
             station = m[1]
         elif m := re.search(r'"name":\s*"([^"]+)"', text):
             line = m[1]
+        elif m := re.search(r'"(trains|holiday)":\s*\[', text):
+            day = m[1]
         elif m := re.search(r'"dest":\s*"([^"]+)"', text):
-            targets[(station, line)][m[1]] = i
+            targets[(station, line, day)][m[1]] = i
 
     def find(key):
-        dests = tuple(targets.get(key, ()))
-        if not dests:
-            return {}
-        if key in JR_LINES:
-            return jr_last(*JR_LINES[key], dests)
-        if key in ODPT_LINES:
-            name, origin, stations = ODPT_LINES[key]
-            return odpt_last(files[name], origin, stations)
-        return gtfs_last(TOEI_GTFS, *TOEI_LINES[key], dests)
+        *line_key, day = key
+        line_key = tuple(line_key)
+        dests = tuple(targets[key])
+        if line_key in JR_LINES:
+            return jr_last(*JR_LINES[line_key], dests, day)
+        if line_key in ODPT_LINES:
+            name, origin, stations = ODPT_LINES[line_key]
+            return odpt_last(files[odpt_file(name, day)], origin, stations, day)
+        return gtfs_last(TOEI_GTFS, *TOEI_LINES[line_key], dests, day)
 
-    keys = [*JR_LINES, *TOEI_LINES, *odpt_keys]
-    load_gtfs(TOEI_GTFS)
+    known = [*JR_LINES, *TOEI_LINES, *(k for k in ODPT_LINES if args.odpt)]
+    keys = [(*key, day) for key in known for day in DAYS
+            if key not in ODPT_LINES or odpt_file(ODPT_LINES[key][0], day) in files]
+    problems = [f"{key}: data.js にありません" for key in keys if key not in targets]
+    keys = [key for key in keys if key in targets]
+    for column in ("monday", "saturday", "sunday"):
+        load_gtfs(TOEI_GTFS, column)
     with ThreadPoolExecutor(4) as pool:
         results = dict(zip(keys, pool.map(find, keys)))
 
     changed = same = 0
-    problems = []
-    for key, found in results.items():
-        if key not in targets:
-            problems.append(f"{key}: data.js にありません")
-            continue
-        dests = targets[key]
-        for dest, i in dests.items():
+    for (station, line, day), found in results.items():
+        where = f"{station} {line}（{DAY_NAMES[day]}）"
+        for dest, i in targets[(station, line, day)].items():
             if dest not in found:
-                problems.append(f"{key} {dest}行き: 公式の時刻表に見つかりません")
+                problems.append(f"{where} {dest}行き: 公式の時刻表に見つかりません")
                 continue
             old = tuple(re.search(rf'"{k}":\s*"([^"]+)"', lines[i])[1] for k in ("dep", "arr"))
             dep, arr = found[dest]
             new = (to_str(dep), old[1] if arr is None else to_str(arr))
             if arr is None and new[0] != old[0]:
-                problems.append(f"{key} {dest}行き: 発車が変わったため、到着時刻を確認してください")
+                problems.append(f"{where} {dest}行き: 発車が変わったため、到着時刻を確認してください")
             if new == old:
                 same += 1
                 continue
             changed += 1
-            print(f"{key[0]} {key[1]} {dest}行き: {old[0]}→{old[1]} を {new[0]}→{new[1]} に")
+            print(f"{where} {dest}行き: {old[0]}→{old[1]} を {new[0]}→{new[1]} に")
             for field, value in zip(("dep", "arr"), new):
                 lines[i] = re.sub(rf'("{field}":\s*)"[^"]+"', rf'\g<1>"{value}"', lines[i])
 

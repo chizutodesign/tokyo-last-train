@@ -110,6 +110,7 @@ let liveMode = false;
 let liveInterval = null;
 
 function startLiveMode() {
+  DayType.set(DayType.today());
   liveMode = true;
   const nowBtn = document.getElementById('now-btn');
   nowBtn.classList.add('playing');
@@ -419,12 +420,14 @@ function focusStation(station, skipUrlUpdate) {
   // 路線群のバウンディングボックスを計算してオフセットを決定
   let offsetX = 0;
   let offsetY = 0;
-  if (station.lines && station.lines.length > 0) {
-    let minX = 0, maxX = 0, minY = 0, maxY = 0;
-    station.lines.forEach(lineData => {
+  const lines = DayType.linesOf(station);
+  if (lines.length > 0) {
+    // 中心の駅名が入る大きさから始める
+    let minX = -45, maxX = 45, minY = -25, maxY = 25;
+    lines.forEach(lineData => {
       lineData.trains.forEach(train => {
         const arrMin = toMin(train.arr);
-        const endLen = (arrMin - START_TIME_MIN) * PX_PER_MIN;
+        const endLen = (arrMin - START_TIME_MIN) * PX_PER_MIN + labelLength(train.dest);
         const rad = (lineData.angle - 90) * (Math.PI / 180);
         const x = Math.cos(rad) * endLen;
         const y = Math.sin(rad) * endLen;
@@ -440,11 +443,9 @@ function focusStation(station, skipUrlUpdate) {
   }
 
   const scale = (window.innerWidth <= 768) ? 2.5 : 2.0;
-  // 時計ブロックの高さ分、上にずらす（画面の約10%）
-  const uiOffsetY = window.innerHeight * 0.08;
-  // 駅位置 + 路線群オフセットを考慮した中央表示
+  // 駅位置 + 路線群オフセットを考慮した中央表示。上下の部品（タイトルとダイヤの切り替え、時計）は同じくらいの高さ
   const targetX = -(station.pos.x + offsetX) * scale;
-  const targetY = -(station.pos.y + offsetY) * scale - uiOffsetY;
+  const targetY = -(station.pos.y + offsetY) * scale;
   currentScale = 1; currentTranslateX = 0; currentTranslateY = 0;
   updateTransform();
   worldGroup.style.transform = `translate(${targetX}px, ${targetY}px) scale(${scale})`;
@@ -579,6 +580,9 @@ function toRad(angle) {
   return (angle - 90) * (Math.PI / 180);
 }
 
+// 線の先に付く、駅名とアイコンの長さ（推定）
+const labelLength = dest => dest.length * 12 + 21;
+
 function setVertical(text) {
   text.style.writingMode = "vertical-rl";
   text.style.textOrientation = "mixed";
@@ -666,7 +670,7 @@ function createTrainGroup(lineData, train, angle, originName) {
   if (lineData.icon_file) {
     // 駅名の長さを推定して、その先にアイコンを置く
     const size = 14;
-    const offset = train.dest.length * 12 + 14;
+    const offset = labelLength(train.dest) - size / 2;
     const cx = x2 + cos * offset;
     const cy = y2 + sin * offset;
     g.appendChild(svgEl("image", {
@@ -692,7 +696,7 @@ function renderLine(group, lineData, baseAngle, originName) {
 
 function renderFireworks(station) {
   fwLinesGroup.innerHTML = '';
-  (station.lines || []).forEach(line => renderLine(fwLinesGroup, line, line.angle));
+  DayType.linesOf(station).forEach(line => renderLine(fwLinesGroup, line, line.angle));
 }
 
 // 赤い円を広げ、発車済みの終電をグレーアウトする
@@ -764,7 +768,7 @@ function renderYamanoteLines() {
 
   const lines = masterData.stations
     .filter(station => station.type === 'yamanote')
-    .flatMap(station => (station.lines || []).map(line => ({ station, line })));
+    .flatMap(station => DayType.linesOf(station).map(line => ({ station, line })));
 
   lines.forEach(({ station, line }, i) => {
     renderLine(yamanoteLinesGroup, line, 270 - (360 / lines.length) * i, station.name);
@@ -772,6 +776,15 @@ function renderYamanoteLines() {
 }
 
 timeSlider.addEventListener('input', updateTime);
+
+// 平日・土休日を切り替えたら、時刻と表示位置はそのままで線だけ描き直す
+DayType.onChange(() => {
+  if (liveMode && DayType.current !== DayType.today()) stopLiveMode();
+  hideTooltip();
+  if (currentMode === 'detail') renderFireworks(masterData.stations.find(s => s.id === activeStationId));
+  if (currentMode === 'yamanote') renderYamanoteLines();
+  updateTime();
+});
 
 // 画面の切り替えボタンに、いまの画面を示す
 function updateModeNav() {

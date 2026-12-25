@@ -304,7 +304,8 @@ def read_data():
             else:
                 result.append((station, station_name, m[1], []))
         elif m := re.search(r'"dest":\s*"([^"]+)"', text):
-            result[-1][3].append(m[1])
+            if m[1] not in result[-1][3]:   # 平日と土休日の両方にある
+                result[-1][3].append(m[1])
     return result
 
 

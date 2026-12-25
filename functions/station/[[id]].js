@@ -25,8 +25,8 @@ export async function onRequestGet({ env, params, request }) {
 
   const title = `${name ? `${name}の終電` : '駅ごとの終電'}｜東京終電マップ`;
   const description = name
-    ? `${name}から出る終電を「時間」で可視化。どの路線にいつまで乗れるかがひと目でわかります（平日ダイヤ）`
-    : '駅を選んで、終電を「時間」で可視化。どの路線にいつまで乗れるかがひと目でわかります（平日ダイヤ）';
+    ? `${name}から出る終電を「時間」で可視化。どの路線にいつまで乗れるかがひと目でわかります（平日・土休日ダイヤ）`
+    : '駅を選んで、終電を「時間」で可視化。どの路線にいつまで乗れるかがひと目でわかります（平日・土休日ダイヤ）';
   const setContent = value => ({ element: el => { el.setAttribute('content', value); } });
 
   const response = new HTMLRewriter()

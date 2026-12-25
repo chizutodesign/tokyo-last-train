@@ -53,6 +53,14 @@
 <script src="/js/nav.js"></script>
 <script>showModeNav('map');</script>
 
+<!-- 平日・土休日の切り替え -->
+<div id="day-switch" role="group" aria-label="ダイヤの切り替え">
+  <span class="pill"></span>
+  <button type="button" value="weekday">平日</button>
+  <button type="button" value="holiday">土休日</button>
+</div>
+<script src="/js/day.js"></script>
+
 <!-- 終電情報パネル -->
 <div id="train-info" class="hidden">
   <button class="close-btn" id="panel-close" aria-label="閉じる"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
@@ -80,6 +88,7 @@
     <h3>使い方</h3>
     <ul>
       <li>再生ボタンか時間スライダーで時刻を進める</li>
+      <li>上のボタンで平日と土休日のダイヤを切り替え（祝日と年末年始は土休日）</li>
       <li>小さな輪は、終電の行き先の駅</li>
       <li>色のついた線は、主要駅（白い点）からまだ終電で行ける区間。最後の列車が駅を出ると薄くなり、終点に着くと消えます</li>
       <li>動く丸は終電。発車の5分前から駅の中に小さく現れ、終点に着くと光って消えます</li>
@@ -97,7 +106,7 @@
       <li>時刻データ：公共交通オープンデータセンター、各鉄道事業者の時刻表</li>
     </ul>
 
-    <p style="font-size: 0.8rem; color: #888899; margin-top: 16px;">※列車の位置は、発車と到着の時刻から計算した目安です。実際の運行状況ではありません。<br>※平日ダイヤを基にしています。ダイヤ改正などにより実際と異なる場合がありますので、公式情報をご確認ください。本アプリの利用によるいかなる損害についても責任を負いかねます。</p>
+    <p style="font-size: 0.8rem; color: #888899; margin-top: 16px;">※列車の位置は、発車と到着の時刻から計算した目安です。実際の運行状況ではありません。<br>※平日と土休日の標準のダイヤを基にしています（京成本線は平日のみ）。大みそかの終夜運転などの臨時ダイヤには対応していません。ダイヤ改正などにより実際と異なる場合がありますので、公式情報をご確認ください。本アプリの利用によるいかなる損害についても責任を負いかねます。</p>
 
     <p style="font-size: 0.8rem; color: #888899; margin-top: 16px;">本アプリの公共交通データの一部は、公共交通オープンデータセンターにおいて提供されるものです。公共交通事業者により提供されたデータを元にしていますが、必ずしも正確・完全なものとは限りません。表示内容について、公共交通事業者への直接の問い合わせは行わないでください。お問い合わせは <a href="https://x.com/chizutodesign" target="_blank" rel="noopener noreferrer" style="color: inherit;">X（@chizutodesign）</a> までお願いします。</p>
 
