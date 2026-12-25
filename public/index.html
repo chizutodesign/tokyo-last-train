@@ -10,7 +10,6 @@
   <meta property="og:title" content="東京終電マップ｜TOKYO LAST TRAIN MAP">
   <meta property="og:description" content="終電を「時間」で可視化するインタラクティブマップ">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://tokyo-last-train-map.pages.dev/">
   <meta property="og:image" content="https://tokyo-last-train-map.pages.dev/ogp.jpg">
   <meta property="og:site_name" content="東京終電マップ">
   <meta property="og:locale" content="ja_JP">
@@ -26,8 +25,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;700&family=Noto+Sans+JP:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/index.css">
-  <link rel="stylesheet" href="./css/nav.css">
+  <link rel="stylesheet" href="/css/index.css">
+  <link rel="stylesheet" href="/css/nav.css">
 </head>
 <body>
 
@@ -38,9 +37,9 @@
 
 <!-- 画面の切り替え -->
 <nav id="mode-nav" aria-label="画面の切り替え">
-  <a href="./#" data-mode="yamanote">山手線</a>
-  <a href="./#map" data-mode="station">駅ごと</a>
-  <a href="map.html" data-mode="map">地図</a>
+  <a href="/" data-mode="yamanote">山手線</a>
+  <a href="/station" data-mode="station">駅ごと</a>
+  <a href="/map" data-mode="map">地図</a>
 </nav>
 <button id="back-btn" onclick="resetToMap()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>駅を選び直す</button>
 
@@ -152,7 +151,7 @@
   </svg>
 </div>
 
-<script src="data.js"></script>
-<script src="./js/index.js"></script>
+<script src="/data.js"></script>
+<script src="/js/index.js"></script>
 </body>
 </html>

@@ -7,18 +7,30 @@ https://tokyo-last-train-map.pages.dev/
 
 ```
 public/            公開されるファイル（ビルド不要）
-  index.html       花火モード・路線図モード（js/index.js, css/index.css）
-  map.html         地図モード（js/map.js, css/map.css）
+  index.html       山手線・駅ごと（js/index.js, css/index.css）
+  map.html         地図（js/map.js, css/map.css）
   data.js          終電データ（平日ダイヤ、両モード共通）
   routes.js        地図モードの経路（scripts/build_routes.py が作成）
   icons/           路線アイコン
 scripts/           データ更新用スクリプト
 ```
 
+## URL
+
+| URL | 画面 |
+| --- | --- |
+| `/` | 山手線 |
+| `/station` | 駅ごと（駅を選ぶ） |
+| `/station/shinjuku` | 駅ごと（新宿） |
+| `/map` | 地図 |
+
+- `/station` 以下のファイルはなく、Cloudflare Pages が `index.html` を返す。`public/404.html` を置くとこの動きが止まるので、置かないこと。
+- 以前の `/#map`（駅ごと）と `/#station/shinjuku` は、新しいURLに置き換わる。
+
 ## 手元で表示
 
 ```bash
-python3 -m http.server 8000 --directory public
+python3 scripts/serve.py
 ```
 
 ## 終電データの更新

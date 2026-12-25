@@ -10,7 +10,7 @@
   <meta property="og:title" content="東京終電マップ｜TOKYO LAST TRAIN MAP">
   <meta property="og:description" content="終電を「時間」で可視化するインタラクティブマップ">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://tokyo-last-train-map.pages.dev/">
+  <meta property="og:url" content="https://tokyo-last-train-map.pages.dev/map">
   <meta property="og:image" content="https://tokyo-last-train-map.pages.dev/ogp.jpg">
   <meta property="og:site_name" content="東京終電マップ">
   <meta property="og:locale" content="ja_JP">
@@ -31,8 +31,8 @@
   <link href="https://unpkg.com/maplibre-gl@4.1.2/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@4.1.2/dist/maplibre-gl.js"></script>
   
-  <link rel="stylesheet" href="./css/map.css">
-  <link rel="stylesheet" href="./css/nav.css">
+  <link rel="stylesheet" href="/css/map.css">
+  <link rel="stylesheet" href="/css/nav.css">
 </head>
 <body>
 
@@ -46,9 +46,9 @@
 
 <!-- 画面の切り替え -->
 <nav id="mode-nav" aria-label="画面の切り替え">
-  <a href="./#" data-mode="yamanote">山手線</a>
-  <a href="./#map" data-mode="station">駅ごと</a>
-  <a href="map.html" data-mode="map" aria-current="page">地図</a>
+  <a href="/" data-mode="yamanote">山手線</a>
+  <a href="/station" data-mode="station">駅ごと</a>
+  <a href="/map" data-mode="map" aria-current="page">地図</a>
 </nav>
 
 <!-- 終電情報パネル -->
@@ -127,10 +127,10 @@
   </div>
 </div>
 
-<script src="data.js"></script>
-<script src="routes.js"></script>
-<script src="./js/glow.js"></script>
-<script src="./js/map.js"></script>
+<script src="/data.js"></script>
+<script src="/routes.js"></script>
+<script src="/js/glow.js"></script>
+<script src="/js/map.js"></script>
 
 </body>
 </html>

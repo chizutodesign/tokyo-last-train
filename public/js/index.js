@@ -390,16 +390,16 @@ function renderGalaxy() {
   });
 }
 
-function focusStation(station, skipHashUpdate) {
+function focusStation(station, skipUrlUpdate) {
   if (currentMode === 'detail') return;
   currentMode = 'detail';
   activeStationId = station.id;
   document.body.classList.add('mode-detail');
   backBtn.classList.add('visible');
 
-  // URLハッシュ更新
-  if (!skipHashUpdate) {
-    updateHash('#station/' + station.id);
+  // URL更新
+  if (!skipUrlUpdate) {
+    updateUrl('/station/' + station.id);
   }
 
   // 時刻をリセット
@@ -452,7 +452,7 @@ function focusStation(station, skipHashUpdate) {
   updateTime();
 }
 
-function resetView(skipHashUpdate) {
+function resetView(skipUrlUpdate) {
   // 山手線モードに戻る（新トップ）
   if (currentMode === 'yamanote') return;
   stopPlay();
@@ -470,10 +470,10 @@ function resetView(skipHashUpdate) {
   hideTooltip();
 
   // 山手線モードを表示
-  showYamanoteMode(skipHashUpdate);
+  showYamanoteMode(skipUrlUpdate);
 }
 
-function resetToMap(skipHashUpdate) {
+function resetToMap(skipUrlUpdate) {
   // 路線図モードに戻る
   if (currentMode === 'galaxy') return;
   stopPlay();
@@ -508,9 +508,9 @@ function resetToMap(skipHashUpdate) {
   // ガイドテキストを表示して数秒後に消す
   showGuideText();
 
-  // URLハッシュ更新
-  if (!skipHashUpdate) {
-    updateHash('#map');
+  // URL更新
+  if (!skipUrlUpdate) {
+    updateUrl('/station');
   }
 }
 
@@ -731,15 +731,15 @@ function toStr(min) {
 }
 
 // 山手線モード表示
-function showYamanoteMode(skipHashUpdate) {
+function showYamanoteMode(skipUrlUpdate) {
   if (currentMode === 'yamanote') return;
   currentMode = 'yamanote';
   document.body.classList.add('mode-yamanote');
   backBtn.classList.remove('visible'); // トップなのでBackボタンは非表示
 
-  // URLハッシュ更新
-  if (!skipHashUpdate) {
-    updateHash('#');
+  // URL更新
+  if (!skipUrlUpdate) {
+    updateUrl('/');
   }
 
   // 時刻をリセット
@@ -782,51 +782,66 @@ function updateModeNav() {
   });
 }
 
-// URLハッシュ管理
-function updateHash(hash) {
-  history.pushState(null, '', hash || '#');
+// 画面とURL
+//   /                    山手線
+//   /station             駅ごと（駅を選ぶ）
+//   /station/shinjuku    駅ごと（新宿）
+//   /map                 地図（map.html）
+function updateUrl(path) {
+  history.pushState(null, '', path);
   updateModeNav();
 }
 
-function handleHashChange() {
-  const hash = location.hash;
+// 以前の # を使ったURLは、いまのURLに置き換える
+function replaceOldUrl() {
+  const old = location.hash.match(/^#(map|station\/(.+))$/);
+  if (old) history.replaceState(null, '', old[2] ? `/station/${old[2]}` : '/station');
+}
 
-  if (hash.startsWith('#station/')) {
-    const stationId = hash.replace('#station/', '');
-    const station = masterData.stations.find(s => s.id === stationId);
-    if (station && station.lines && station.lines.length > 0) {
-      // 現在のモードをリセットしてから詳細モードへ
-      if (currentMode !== 'galaxy') {
-        currentMode = 'galaxy';
-        document.body.classList.remove('mode-detail');
-        document.body.classList.remove('mode-yamanote');
-      }
-      focusStation(station, true); // skipHashUpdate = true
+// URLに合わせて画面を切り替える
+function showByUrl() {
+  replaceOldUrl();
+  const [page, stationId] = location.pathname.split('/').filter(Boolean);
+  const station = masterData.stations.find(s => s.id === stationId && s.lines && s.lines.length > 0);
+
+  if (page === 'station' && station) {
+    if (currentMode !== 'detail' || activeStationId !== station.id) {
+      leaveMode();
+      focusStation(station, true); // skipUrlUpdate = true
     }
-  } else if (hash === '#map') {
-    // 路線図モードへ
+  } else if (page === 'station') {
+    if (stationId) history.replaceState(null, '', '/station'); // ない駅のとき
     if (currentMode !== 'galaxy') {
-      resetToMap(true); // skipHashUpdate = true
+      resetToMap(true); // skipUrlUpdate = true
     } else {
-      // すでに路線図モードの場合もガイドを表示
       showGuideText();
     }
-  } else {
-    // デフォルト：山手線モードへ
-    if (currentMode !== 'yamanote') {
-      if (currentMode !== 'galaxy') {
-        currentMode = 'galaxy';
-        document.body.classList.remove('mode-detail');
-        document.body.classList.remove('mode-yamanote');
-      }
-      stopPlay();
-      showYamanoteMode(true); // skipHashUpdate = true
-    }
+  } else if (currentMode !== 'yamanote') {
+    leaveMode();
+    stopPlay();
+    showYamanoteMode(true); // skipUrlUpdate = true
   }
   updateModeNav();
 }
 
-window.addEventListener('popstate', handleHashChange);
+// 次の画面に移る前に、いまの画面の状態を消す
+function leaveMode() {
+  currentMode = 'galaxy';
+  document.body.classList.remove('mode-detail', 'mode-yamanote');
+}
+
+window.addEventListener('popstate', showByUrl);
+
+// 山手線と駅ごとは同じページなので、読み込み直さずに切り替える
+document.querySelectorAll('#mode-nav a').forEach(a => {
+  if (a.dataset.mode === 'map') return;
+  a.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; // 新しいタブで開くとき
+    event.preventDefault();
+    if (a.pathname !== location.pathname) history.pushState(null, '', a.pathname);
+    showByUrl();
+  });
+});
 
 // モーダル表示/非表示
 function showModal() {
@@ -848,6 +863,6 @@ document.addEventListener('keydown', (e) => {
 
 // 初期化
 init().then(() => {
-  // 初期ハッシュに基づいてモードを設定
-  handleHashChange();
+  // 開いたURLの画面を表示
+  showByUrl();
 });
