@@ -119,7 +119,7 @@ ODPT_LINES = {
     ("yokohama", "横浜市営地下鉄ブルーライン（あざみ野方面）"): ("YokohamaBlue-Train-Weekday", "Yokohama", {
         "新羽": "YokohamaMunicipal.Blue.Nippa", "あざみ野": "YokohamaMunicipal.Blue.Azamino"}),
     # ここから下は「公共交通オープンデータチャレンジ2026」限定データ（2027年3月12日まで）。
-    # 京王本線は京王八王子への直通終電がなく、高幡不動での乗り換えを含めて掲載しているため対象外
+    # 京王本線の京王八王子行きは、ODPTでは高幡不動で2本の列車に分かれているため対象外
     ("shinjuku", "京王新線"): ("Train-Keio.KeioNew-Weekday", "Shinjuku", {"桜上水": "Keio.Keio.Sakurajosui"}),
     ("shibuya", "京王井の頭線"): ("Train-Keio.Inokashira-Weekday", "Shibuya", {
         "富士見ヶ丘": "Keio.Inokashira.Fujimigaoka", "吉祥寺": "Keio.Inokashira.Kichijoji"}),
