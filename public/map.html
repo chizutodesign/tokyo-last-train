@@ -48,8 +48,10 @@
 <nav id="mode-nav" aria-label="画面の切り替え">
   <a href="/" data-mode="yamanote">山手線</a>
   <a href="/station" data-mode="station">駅ごと</a>
-  <a href="/map" data-mode="map" aria-current="page">地図</a>
+  <a href="/map" data-mode="map">地図</a>
 </nav>
+<script src="/js/nav.js"></script>
+<script>showModeNav('map');</script>
 
 <!-- 終電情報パネル -->
 <div id="train-info" class="hidden">

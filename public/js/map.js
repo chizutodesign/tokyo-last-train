@@ -187,7 +187,7 @@ function positionAt(train, minutes) {
 
 const FONT = ['Noto Sans Regular'];
 const JAPANESE_NAME = ['coalesce', ['get', 'name:ja'], ['get', 'name']];
-const COLORS = { land: '#0a0a0a', water: '#15171c', road: '#1f1f23', rail: '#2a2a30', border: '#2c2c32' };
+const COLORS = { land: '#0a0a0a', water: '#1e232d', road: '#1f1f23', rail: '#2a2a30', border: '#2c2c32' };
 
 function placeLabel(id, classes, minzoom, size, opacity) {
   return {
@@ -627,7 +627,7 @@ function drawStatus() {
   const running = shown.filter(t => now >= t.dep && now < t.arr).length;
   const parts = waiting || running
     ? [`まだ乗れる終電 ${waiting}本`, `走行中 ${running}本`]
-    : ['すべての終電が', '到着しました'];
+    : ['すべての終電が到着しました'];
   $('status').replaceChildren(...parts.map(text => Object.assign(document.createElement('span'), { textContent: text })));
 }
 

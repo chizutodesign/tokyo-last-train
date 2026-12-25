@@ -9,6 +9,7 @@ https://tokyo-last-train-map.pages.dev/
 public/            公開されるファイル（ビルド不要）
   index.html       山手線・駅ごと（js/index.js, css/index.css）
   map.html         地図（js/map.js, css/map.css）
+  js/nav.js        左上の切り替えメニュー（全画面共通、css/nav.css）
   data.js          終電データ（平日ダイヤ、両モード共通）
   routes.js        地図モードの経路（scripts/build_routes.py が作成）
   icons/           路線アイコン

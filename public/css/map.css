@@ -677,6 +677,9 @@ input[type=range]::-moz-range-thumb {
   }
   #status {
     flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     padding: 3px 14px;
     border: 1px solid #333;
     font-size: 0.7rem;
