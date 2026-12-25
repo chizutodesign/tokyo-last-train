@@ -3,8 +3,7 @@
 
 const TIME_MIN = 23 * 60;
 const TIME_MAX = 25 * 60 + 30;
-// 再生の速さ（1秒で進む分）。比較用に ?speed=20 のように変えられる（公開前に外す）
-const MINUTES_PER_SECOND = Math.min(60, Number(new URLSearchParams(location.search).get('speed')) || 4);
+const MINUTES_PER_SECOND = 10;  // 再生の速さ
 const TAIL_MINUTES = 3;         // 光の尾の長さ（分）
 const TAIL_STEPS = 12;
 const WAIT_MINUTES = 5;         // 発車の何分前から駅に表示するか
@@ -344,40 +343,6 @@ function addOverlay() {
   });
 }
 
-// 行き先の名前に路線アイコンを添える。路線が複数あれば横に並べる
-const ICON_SIZE = 14;
-const ICON_SCALE = 3;
-const iconImages = new Map();
-
-async function loadIcons() {
-  await Promise.all([...new Set(routes.map(r => r.line.icon_file))].map(async file => {
-    const image = new Image(64, 64);
-    image.src = file;
-    await image.decode().then(() => iconImages.set(file, image), () => {});
-  }));
-  updateTerminalIcons();
-}
-
-// 駅を選んでいるときは、その駅を出る路線のアイコンだけにする
-function updateTerminalIcons() {
-  if (!ready || !iconImages.size) return;
-  const prefix = `terminal-${selected ? selected.id : 'all'}-`;
-  for (const t of terminals) {
-    if (map.hasImage(prefix + t.id)) continue;
-    const files = t.trains.filter(x => !selected || x.station === selected).map(x => x.route.line.icon_file);
-    const icons = [...new Set(files)].map(f => iconImages.get(f)).filter(Boolean);
-    const step = (ICON_SIZE + 2) * ICON_SCALE;
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, icons.length * step);
-    canvas.height = ICON_SIZE * ICON_SCALE;
-    const c = canvas.getContext('2d', { willReadFrequently: true });
-    icons.forEach((image, i) => c.drawImage(image, i * step, 0, canvas.height, canvas.height));
-    map.addImage(prefix + t.id, c.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: ICON_SCALE });
-  }
-  map.setLayoutProperty('terminal-label', 'text-field',
-    ['format', ['image', ['concat', prefix, ['to-string', ['id']]]], {}, ['get', 'name'], {}]);
-}
-
 // ---------------------------------------------------------------- 描画
 
 let now = TIME_MIN;
@@ -407,7 +372,11 @@ function drawLevels() {
   if (!ready) return;
   for (const s of segments) setLevel('segments', s.id, levelOf(s.trains));
   for (const s of stations) setLevel('stations', s.index, levelOf(s.trains));
-  for (const t of terminals) setLevel('terminals', t.id, levelOf(t.trains));
+  for (const t of terminals) {
+    // 中野のように基準駅でもある行き先は、駅名が二重に出ないようにする
+    const named = !selected && stations.some(s => s.name === t.name);
+    setLevel('terminals', t.id, named ? LEVEL.HIDDEN : levelOf(t.trains));
+  }
 }
 
 // 走行中の列車は、なめらかに動くよう地図に重ねた canvas に直接描く
@@ -416,20 +385,6 @@ trainCanvas.id = 'trains';
 map.getCanvasContainer().append(trainCanvas);
 const pen = trainCanvas.getContext('2d');
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-// 列車のまわりの白い光
-const glowImage = document.createElement('canvas');
-glowImage.width = glowImage.height = 64;
-{
-  const g = glowImage.getContext('2d');
-  const gradient = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gradient.addColorStop(0, 'rgba(255, 255, 255, 0.75)');
-  gradient.addColorStop(0.3, 'rgba(255, 255, 255, 0.65)');
-  gradient.addColorStop(0.6, 'rgba(255, 255, 255, 0.2)');
-  gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  g.fillStyle = gradient;
-  g.fillRect(0, 0, 64, 64);
-}
 
 // 発車を待つ列車の明るさ。時刻が動いている間だけ、ゆっくり点滅する
 function waitingLight() {
@@ -456,8 +411,7 @@ function drawTrains() {
   const kmPerPixel = 40075 * Math.cos(map.getCenter().lat * Math.PI / 180) / scale;
   const gap = sizeAt(zoom, SLOT_GAP);
   const tailWidth = sizeAt(zoom, [2.4, 4, 8]);
-  const dot = sizeAt(zoom, [2.8, 3.8, 6]);
-  const glow = sizeAt(zoom, [10, 15, 22]);
+  const dot = sizeAt(zoom, [3.4, 5, 8]);
 
   // 線路上の位置を画面の位置にする。前後の向きから、並走する路線のずれも加える
   const place = (path, km, slot) => {
@@ -480,6 +434,23 @@ function drawTrains() {
   pen.setTransform(ratio, 0, 0, ratio, 0, 0);
   pen.clearRect(0, 0, width, height);
   pen.lineCap = 'butt';   // 丸くすると、つなぎ目が重なって数珠のように見える
+
+  // 行き先の駅。路線の色の輪で示し、乗れなくなったら灰色にする
+  pen.lineWidth = sizeAt(zoom, [1.4, 2, 3]);
+  const ring = sizeAt(zoom, [2, 3.2, 5.5]);
+  const stops = trains.filter(t => !selected || t.station === selected);
+  for (const open of [false, true]) {   // 乗れる駅を上に重ねる
+    for (const t of stops) {
+      if ((now < t.dep) !== open) continue;
+      pen.beginPath();
+      pen.arc(...place(t.path, t.km, t.route.slot), ring, 0, Math.PI * 2);
+      pen.fillStyle = COLORS.land;
+      pen.fill();
+      pen.strokeStyle = open ? t.route.line.color : '#55555c';
+      pen.stroke();
+    }
+  }
+
   const heads = [];
   const light = waitingLight();
   for (const t of trains) {
@@ -511,15 +482,16 @@ function drawTrains() {
     }
     heads.push([x, y, color, fade]);
   }
-  for (const [x, y, , alpha] of heads) {
-    pen.globalAlpha = alpha;
-    pen.drawImage(glowImage, x - glow, y - glow, glow * 2, glow * 2);
-  }
+  // 同じ色の線の上でも形がわかるよう、背景色で縁取る
   for (const [x, y, color, alpha] of heads) {
     pen.globalAlpha = alpha;
-    pen.fillStyle = color;
+    pen.beginPath();
+    pen.arc(x, y, dot + 1.5, 0, Math.PI * 2);
+    pen.fillStyle = COLORS.land;
+    pen.fill();
     pen.beginPath();
     pen.arc(x, y, dot, 0, Math.PI * 2);
+    pen.fillStyle = color;
     pen.fill();
   }
   pen.globalAlpha = 1;
@@ -629,7 +601,6 @@ function selectStation(station) {
     $('train-info').classList.add('hidden');
     panelRows = [];
   }
-  updateTerminalIcons();
   refresh();
   drawTrains();
   fitTo(station && station.trains);
@@ -843,7 +814,6 @@ fitTo(null, false);
 map.on('load', () => {
   addOverlay();
   ready = true;
-  loadIcons();
   resizeTrainCanvas();
   refresh();
   drawTrains();
