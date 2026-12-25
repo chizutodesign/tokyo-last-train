@@ -3,7 +3,8 @@
 
 const TIME_MIN = 23 * 60;
 const TIME_MAX = 25 * 60 + 30;
-const MINUTES_PER_SECOND = 4;   // 再生の速さ
+// 再生の速さ（1秒で進む分）。比較用に ?speed=20 のように変えられる（公開前に外す）
+const MINUTES_PER_SECOND = Math.min(60, Number(new URLSearchParams(location.search).get('speed')) || 4);
 const TAIL_MINUTES = 3;         // 光の尾の長さ（分）
 const TAIL_STEPS = 12;
 const WAIT_MINUTES = 5;         // 発車の何分前から駅に表示するか
@@ -422,10 +423,9 @@ glowImage.width = glowImage.height = 64;
 {
   const g = glowImage.getContext('2d');
   const gradient = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
-  gradient.addColorStop(0.34, 'rgba(255, 255, 255, 0.95)');   // 点のすぐ外側に白い縁を作る
-  gradient.addColorStop(0.42, 'rgba(255, 255, 255, 0.4)');
-  gradient.addColorStop(0.68, 'rgba(255, 255, 255, 0.12)');
+  gradient.addColorStop(0, 'rgba(255, 255, 255, 0.75)');
+  gradient.addColorStop(0.3, 'rgba(255, 255, 255, 0.65)');
+  gradient.addColorStop(0.6, 'rgba(255, 255, 255, 0.2)');
   gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
   g.fillStyle = gradient;
   g.fillRect(0, 0, 64, 64);
@@ -497,12 +497,12 @@ function drawTrains() {
     }
 
     const fade = Math.min(1, 1 - (now - t.arr) / FADE_MINUTES);
-    pen.strokeStyle = '#fff';
+    pen.strokeStyle = color;
     pen.lineWidth = tailWidth;
     let from = place(t.path, at(now - TAIL_MINUTES), slot);
     for (let i = 1; i <= TAIL_STEPS; i++) {
       const to = i === TAIL_STEPS ? [x, y] : place(t.path, at(now - TAIL_MINUTES * (1 - i / TAIL_STEPS)), slot);
-      pen.globalAlpha = fade * 0.85 * (i / TAIL_STEPS) ** 2;
+      pen.globalAlpha = fade * (i / TAIL_STEPS) ** 1.5;
       pen.beginPath();
       pen.moveTo(...from);
       pen.lineTo(...to);
@@ -541,11 +541,17 @@ function setTime(minutes) {
   now = Math.max(TIME_MIN, Math.min(TIME_MAX, minutes));
   $('time-slider').value = now;
   drawTrains();
-  if (Math.floor(now) !== Math.floor(before)) refresh();   // 時刻表は分単位なので、文字と線の色は1分ごとでよい
+  if (Math.floor(now) !== Math.floor(before)) refresh(playing);   // 時刻表は分単位なので、文字と線の色は1分ごとでよい
 }
 
-function refresh() {
-  drawLevels();
+// 地図の描き直しは重いので、速い再生でも毎秒8回ほどに抑える
+let lastLevels = 0;
+function refresh(limited = false) {
+  const time = performance.now();
+  if (!limited || time - lastLevels > 120) {
+    lastLevels = time;
+    drawLevels();
+  }
   drawStatus();
   updatePanelStates();
 }
@@ -726,6 +732,7 @@ function setPlaying(value) {
     lastFrame = performance.now();
     animate();
   } else {
+    refresh();
     drawTrains();
   }
 }
