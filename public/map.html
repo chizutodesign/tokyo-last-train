@@ -121,7 +121,8 @@
     <input type="range" id="time-slider" min="1380" max="1530" value="1380" aria-label="時刻">
   </div>
   <div id="map-tools">
-    <select id="station-select" aria-label="駅を選ぶ"><option value="">すべての駅から</option></select>
+    <button id="station-button" aria-haspopup="listbox" aria-expanded="false" aria-controls="station-menu" aria-label="駅を選ぶ"><span id="station-current">すべての駅から</span><svg width="12" height="8" viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 1l5 5 5-5"/></svg></button>
+    <div id="station-menu" role="listbox" aria-label="駅を選ぶ" hidden></div>
     <div id="status"></div>
   </div>
 </div>

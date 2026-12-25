@@ -718,7 +718,10 @@ function selectStation(station) {
   if (ready && station) setState('stations', station.index, { selected: true });
   selected = station;
   if (ready) filterLabels();
-  $('station-select').value = station ? station.id : '';
+  $('station-current').textContent = station ? `${station.name}から` : 'すべての駅から';
+  for (const item of $('station-menu').children) {
+    item.setAttribute('aria-selected', item.value === (station ? station.id : ''));
+  }
   if (station) {
     showPanel(`${station.name}の終電`, station.routes, false);
   } else {
@@ -892,6 +895,57 @@ function setModal(visible) {
   $('modal-overlay').classList.toggle('visible', visible);
 }
 
+// 駅の選択。ボタンを押すと、上に駅の一覧を開く
+const MENU_COLUMNS = 3;
+
+function toggleStationMenu(open) {
+  const menu = $('station-menu');
+  if (open !== menu.hidden) return;
+  menu.hidden = !open;
+  $('station-button').setAttribute('aria-expanded', open);
+  if (open) menu.querySelector('[aria-selected="true"]').focus({ focusVisible: false });
+}
+
+function setupStationMenu() {
+  const button = $('station-button');
+  const menu = $('station-menu');
+  for (const s of [null, ...stations]) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.value = s ? s.id : '';
+    item.textContent = s ? s.name : 'すべての駅';
+    item.setAttribute('role', 'option');
+    item.setAttribute('aria-selected', !s);
+    item.addEventListener('click', () => {
+      toggleStationMenu(false);
+      button.focus({ focusVisible: false });
+      selectStation(s);
+    });
+    menu.append(item);
+  }
+  button.addEventListener('click', () => toggleStationMenu(menu.hidden));
+  document.addEventListener('pointerdown', event => {
+    if (!menu.contains(event.target) && !button.contains(event.target)) toggleStationMenu(false);
+  });
+  menu.addEventListener('keydown', event => {
+    const items = [...menu.children];
+    const at = items.indexOf(document.activeElement);
+    // 先頭の「すべての駅」は1行を占める
+    const down = at === 0 ? 1 : at + MENU_COLUMNS;
+    const up = at <= MENU_COLUMNS ? 0 : at - MENU_COLUMNS;
+    const next = { ArrowRight: at + 1, ArrowLeft: at - 1, ArrowDown: down, ArrowUp: up, Home: 0, End: items.length - 1 }[event.key];
+    if (event.key === 'Escape') {
+      toggleStationMenu(false);
+      button.focus();
+    } else if (event.key === 'Tab') {
+      toggleStationMenu(false);
+    } else if (next !== undefined) {
+      event.preventDefault();
+      items[Math.max(0, Math.min(items.length - 1, next))].focus();
+    }
+  });
+}
+
 function setupControls() {
   const slider = $('time-slider');
   slider.min = TIME_MIN;
@@ -910,9 +964,7 @@ function setupControls() {
     setTime(Math.floor(now) + move);
   });
 
-  const select = $('station-select');
-  for (const s of stations) select.append(new Option(`${s.name}から`, s.id));
-  select.addEventListener('change', () => selectStation(stations.find(s => s.id === select.value) || null));
+  setupStationMenu();
 
   $('play-btn').addEventListener('click', () => setPlaying(!playing));
   $('now-btn').addEventListener('click', () => {
