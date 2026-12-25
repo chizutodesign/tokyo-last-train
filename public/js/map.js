@@ -6,8 +6,6 @@ const TIME_MAX = 25 * 60 + 30;
 const MINUTES_PER_SECOND = 10;  // 再生の速さ
 const TAIL_MINUTES = 3;         // 光の尾の長さ（分）
 const TAIL_STEPS = 12;
-const WAIT_MINUTES = 5;         // 発車の何分前から駅に表示するか
-const WAIT_PIXELS = 14;         // 待っている列車を駅から離す距離。路線ごとに向きが違うので重ならない
 const FADE_MINUTES = 2;         // 到着した列車が薄れて消えるまでの時間（分）
 
 const LEVEL = {
@@ -284,11 +282,10 @@ function addOverlay() {
     id, type: 'line', source: 'segments', layout: { 'line-cap': cap, 'line-join': 'round' },
     paint: { 'line-color': ['get', 'color'], 'line-offset': OFFSET, ...paint }
   });
-  // もう乗れない区間。山手線モードと同じく色をなくし、路線の形だけ残す
+  // もう乗れない区間は、同じ太さのまま薄くする
   segmentLayer('segment-dim', {
-    'line-color': '#77777f',
-    'line-width': widthByZoom(1, 1.4, 3),
-    'line-opacity': levelIs(LEVEL.RUNNING, 0.4, levelIs(LEVEL.DONE, 0.4, levelIs(LEVEL.HIDDEN, 0.1, 0)))
+    'line-width': widthByZoom(1.8, 3, 7),
+    'line-opacity': levelIs(LEVEL.AVAILABLE, 0, levelIs(LEVEL.HIDDEN, 0.05, 0.3))
   });
   // まだ乗れる区間
   segmentLayer('segment-glow', {
@@ -370,7 +367,12 @@ function setLevel(source, id, level) {
 // 線と駅の明るさ。変わったところだけ地図に伝える
 function drawLevels() {
   if (!ready) return;
-  for (const s of segments) setLevel('segments', s.id, levelOf(s.trains));
+  for (const s of segments) {
+    let level = levelOf(s.trains);
+    // 新宿と中野の中央線のように同じ線が重なる所は、薄い線を1本だけにして濃くならないようにする
+    if (!selected && level !== LEVEL.AVAILABLE && s.trains.every(t => t.joined)) level = LEVEL.HIDDEN;
+    setLevel('segments', s.id, level);
+  }
   for (const s of stations) setLevel('stations', s.index, levelOf(s.trains));
   for (const t of terminals) {
     // 中野のように基準駅でもある行き先は、駅名が二重に出ないようにする
@@ -384,14 +386,6 @@ const trainCanvas = document.createElement('canvas');
 trainCanvas.id = 'trains';
 map.getCanvasContainer().append(trainCanvas);
 const pen = trainCanvas.getContext('2d');
-const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-// 発車を待つ列車の明るさ。時刻が動いている間だけ、ゆっくり点滅する
-function waitingLight() {
-  if (calm.matches || !(playing || live)) return 1;
-  const period = live ? 1400 : 420;
-  return 0.6 + 0.4 * Math.cos(performance.now() / period * Math.PI * 2);
-}
 
 function resizeTrainCanvas() {
   const { clientWidth: width, clientHeight: height } = map.getContainer();
@@ -452,27 +446,18 @@ function drawTrains() {
   }
 
   const heads = [];
-  const light = waitingLight();
   for (const t of trains) {
-    if (!isShown(t) || now < t.dep - WAIT_MINUTES || now >= t.arr + FADE_MINUTES) continue;
+    if (!isShown(t) || now < t.dep || now >= t.arr + FADE_MINUTES) continue;
     const { color } = t.route.line;
     const { slot } = t.route;
-    const wait = Math.min(WAIT_PIXELS * kmPerPixel, t.km / 2);
-    const at = minutes => Math.max(wait, positionAt(t, minutes));   // 発車しても、待っていた所を過ぎるまでは動かさない
-    const [x, y] = place(t.path, at(now), slot);
-    if (x < -300 || y < -300 || x > width + 300 || y > height + 300) continue;
-
-    if (now < t.dep) {
-      heads.push([x, y, color, light]);
-      continue;
-    }
+    const [x, y] = place(t.path, positionAt(t, now), slot);
 
     const fade = Math.min(1, 1 - (now - t.arr) / FADE_MINUTES);
     pen.strokeStyle = color;
     pen.lineWidth = tailWidth;
-    let from = place(t.path, at(now - TAIL_MINUTES), slot);
+    let from = place(t.path, positionAt(t, now - TAIL_MINUTES), slot);
     for (let i = 1; i <= TAIL_STEPS; i++) {
-      const to = i === TAIL_STEPS ? [x, y] : place(t.path, at(now - TAIL_MINUTES * (1 - i / TAIL_STEPS)), slot);
+      const to = i === TAIL_STEPS ? [x, y] : place(t.path, positionAt(t, now - TAIL_MINUTES * (1 - i / TAIL_STEPS)), slot);
       pen.globalAlpha = fade * (i / TAIL_STEPS) ** 1.5;
       pen.beginPath();
       pen.moveTo(...from);
@@ -482,13 +467,8 @@ function drawTrains() {
     }
     heads.push([x, y, color, fade]);
   }
-  // 同じ色の線の上でも形がわかるよう、背景色で縁取る
   for (const [x, y, color, alpha] of heads) {
     pen.globalAlpha = alpha;
-    pen.beginPath();
-    pen.arc(x, y, dot + 1.5, 0, Math.PI * 2);
-    pen.fillStyle = COLORS.land;
-    pen.fill();
     pen.beginPath();
     pen.arc(x, y, dot, 0, Math.PI * 2);
     pen.fillStyle = color;
