@@ -263,9 +263,14 @@ input[type=range]::-moz-range-thumb {
   font-size: 1.05rem;
 }
 
+/* 続きがある側の端を、背景に溶かす（幅は map.js が残りの長さから決める） */
 #train-list {
+  --fade-top: 0px;
+  --fade-bottom: 0px;
   overflow-y: auto;
   padding-right: 12px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
 }
 
 #train-info h4 {

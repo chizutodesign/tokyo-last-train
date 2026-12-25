@@ -710,6 +710,17 @@ function element(tag, className, text) {
   return el;
 }
 
+const FADE_LENGTH = 48;   // 一覧の端をぼかす幅（px）
+
+// 残りが短くなるほどぼかしを狭くし、端まで送ったら消す
+function updateListFade() {
+  const list = $('train-list');
+  const below = list.scrollHeight - list.clientHeight - list.scrollTop;
+  const fade = rest => `${Math.max(0, Math.min(FADE_LENGTH, rest))}px`;
+  list.style.setProperty('--fade-top', fade(list.scrollTop));
+  list.style.setProperty('--fade-bottom', fade(below < 1 ? 0 : below));
+}
+
 function showPanel(title, list, withStation) {
   $('panel-title').textContent = title;
   const body = $('train-list');
@@ -735,8 +746,9 @@ function showPanel(title, list, withStation) {
     }
   }
   updatePanelStates();
-  body.scrollTop = 0;
   $('train-info').classList.remove('hidden');
+  body.scrollTop = 0;
+  updateListFade();
 }
 
 function closePanel() {
@@ -1045,6 +1057,8 @@ function setupControls() {
   $('zoom-in').addEventListener('click', () => map.zoomIn());
   $('zoom-out').addEventListener('click', () => map.zoomOut());
   $('panel-close').addEventListener('click', closePanel);
+  $('train-list').addEventListener('scroll', updateListFade, { passive: true });
+  new ResizeObserver(updateListFade).observe($('train-list'));
   $('info-btn').addEventListener('click', () => setModal(true));
   $('modal-close').addEventListener('click', () => setModal(false));
   $('modal-overlay').addEventListener('click', event => {
