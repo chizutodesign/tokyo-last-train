@@ -5,6 +5,7 @@ const TIME_MIN = 23 * 60;
 const TIME_MAX = 25 * 60 + 30;
 const MINUTES_PER_SECOND = 10;  // 再生の速さ
 const TAIL_MINUTES = 3;         // 光の尾の長さ（分）
+const GLOW_MINUTES = 7;          // 終点に着いてから、駅の光が消えるまで
 const SHADOW = [[3, 0.15], [2, 0.2], [1, 0.25]];   // 列車の影（広がりpx、濃さ）
 const TAIL_STEPS = 12;
 const FADE_MINUTES = 2;         // 到着した列車が薄れて消えるまでの時間（分）
@@ -482,6 +483,29 @@ function drawTrains() {
   }
 
   pen.globalAlpha = 1;
+
+  // 列車が着いた駅を、路線の色でふわっと光らせる
+  const glowSize = sizeAt(zoom, [15, 22, 34]);
+  for (const t of trains) {
+    const since = (now - t.arr) / GLOW_MINUTES;
+    if (!isShown(t) || since < 0 || since >= 1) continue;
+    const [x, y] = place(t.path, t.km, t.route.slot);
+    const { color } = t.route.line;
+    const light = Math.min(1, since / 0.12) * (1 - since);   // すっと明るくなり、ゆっくり消える
+    const glow = pen.createRadialGradient(x, y, 0, x, y, glowSize);
+    glow.addColorStop(0, `${color}ff`);
+    glow.addColorStop(0.35, `${color}80`);
+    glow.addColorStop(1, `${color}00`);
+    pen.globalAlpha = light;
+    pen.fillStyle = glow;
+    pen.beginPath();
+    pen.arc(x, y, glowSize, 0, Math.PI * 2);
+    pen.fill();
+    pen.strokeStyle = color;
+    pen.beginPath();
+    pen.arc(x, y, ring, 0, Math.PI * 2);
+    pen.stroke();
+  }
 
   // 影、軌跡、列車の順に重ねる
   const running = trains
