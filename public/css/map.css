@@ -248,7 +248,7 @@ input[type=range]::-moz-range-thumb {
   background: rgba(0, 0, 0, 0.7);
   border: 1px solid #555;
   border-radius: var(--radius);
-  padding: 15px 6px 15px 18px;
+  padding: 15px 6px 0 18px;   /* 下の余白は一覧の中に取り、ぼかしを下端から始める */
   z-index: 101;
   -webkit-backdrop-filter: blur(5px);
   backdrop-filter: blur(5px);
@@ -268,7 +268,7 @@ input[type=range]::-moz-range-thumb {
   --fade-top: 0px;
   --fade-bottom: 0px;
   overflow-y: auto;
-  padding-right: 12px;
+  padding: 0 12px 15px 0;
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
   mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
 }
