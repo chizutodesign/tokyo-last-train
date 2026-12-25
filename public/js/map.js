@@ -814,8 +814,12 @@ function animate() {
     const elapsed = Math.max(0, Math.min(time - lastFrame, 200));
     lastFrame = time;
     if (playing) {
-      setTime(now + elapsed / 1000 * MINUTES_PER_SECOND);
-      if (now >= TIME_MAX) setPlaying(false);
+      if (now < TIME_MAX) {
+        setTime(now + elapsed / 1000 * MINUTES_PER_SECOND);
+      } else {
+        setTime(TIME_MIN);   // ほかの画面と同じく、最初に戻って繰り返す
+        refresh();
+      }
     } else {
       drawTrains();
     }
