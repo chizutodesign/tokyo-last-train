@@ -5,6 +5,7 @@ const TIME_MIN = 23 * 60;
 const TIME_MAX = 25 * 60 + 30;
 const MINUTES_PER_SECOND = 10;  // 再生の速さ
 const TAIL_MINUTES = 3;         // 光の尾の長さ（分）
+const SHADOW = [[3, 0.15], [2, 0.2], [1, 0.25]];   // 列車の影（広がりpx、濃さ）
 const TAIL_STEPS = 12;
 const FADE_MINUTES = 2;         // 到着した列車が薄れて消えるまでの時間（分）
 
@@ -282,10 +283,10 @@ function addOverlay() {
     id, type: 'line', source: 'segments', layout: { 'line-cap': cap, 'line-join': 'round' },
     paint: { 'line-color': ['get', 'color'], 'line-offset': OFFSET, ...paint }
   });
-  // もう乗れない区間は、同じ太さのまま薄くする
+  // もう乗れない区間は、同じ太さのまま薄くする。最後の列車が終点に着いたら消す
   segmentLayer('segment-dim', {
     'line-width': widthByZoom(1.8, 3, 7),
-    'line-opacity': levelIs(LEVEL.AVAILABLE, 0, levelIs(LEVEL.HIDDEN, 0.05, 0.3))
+    'line-opacity': levelIs(LEVEL.RUNNING, 0.3, levelIs(LEVEL.HIDDEN, 0.05, 0))
   });
   // まだ乗れる区間
   segmentLayer('segment-glow', {
@@ -370,7 +371,7 @@ function drawLevels() {
   for (const s of segments) {
     let level = levelOf(s.trains);
     // 新宿と中野の中央線のように同じ線が重なる所は、薄い線を1本だけにして濃くならないようにする
-    if (!selected && level !== LEVEL.AVAILABLE && s.trains.every(t => t.joined)) level = LEVEL.HIDDEN;
+    if (!selected && level !== LEVEL.AVAILABLE && s.trains.every(t => t.joined)) level = LEVEL.DONE;
     setLevel('segments', s.id, level);
   }
   for (const s of stations) setLevel('stations', s.index, levelOf(s.trains));
@@ -436,6 +437,7 @@ function drawTrains() {
   for (const open of [false, true]) {   // 乗れる駅を上に重ねる
     for (const t of stops) {
       if ((now < t.dep) !== open) continue;
+      pen.globalAlpha = now < t.arr ? 1 : 0.5;   // 列車が着いたら、駅名と同じく控えめにする
       pen.beginPath();
       pen.arc(...place(t.path, t.km, t.route.slot), ring, 0, Math.PI * 2);
       pen.fillStyle = COLORS.land;
@@ -444,6 +446,8 @@ function drawTrains() {
       pen.stroke();
     }
   }
+
+  pen.globalAlpha = 1;
 
   const heads = [];
   for (const t of trains) {
@@ -468,6 +472,14 @@ function drawTrains() {
     heads.push([x, y, color, fade]);
   }
   for (const [x, y, color, alpha] of heads) {
+    // 線から少し浮いて見えるよう、うっすら影をつける
+    pen.fillStyle = '#000';
+    for (const [spread, dark] of SHADOW) {
+      pen.globalAlpha = alpha * dark;
+      pen.beginPath();
+      pen.arc(x, y, dot + spread, 0, Math.PI * 2);
+      pen.fill();
+    }
     pen.globalAlpha = alpha;
     pen.beginPath();
     pen.arc(x, y, dot, 0, Math.PI * 2);

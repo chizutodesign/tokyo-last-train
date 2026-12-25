@@ -120,6 +120,8 @@ SAME_TRACK_GROUP = {
 GAP = 60          # これより近い線路の端どうしはつながっているとみなす（m）
 TRANSFER = 900    # 同じ名前の駅で別の線路へ移れる距離（m）
 TOLERANCE = 12    # 線を間引くときの許容誤差（m）
+SPIKE_GAP = 250   # とがった部分をつなぐときの間隔（m）
+SPIKE_MAX = 1200  # これより長く戻るなら、経路の誤りとみなす（m）
 OVERLAP = 90      # 並走とみなす間隔（m）
 OVERLAP_MIN = 1500  # この長さ以上並走したら、ずらして描く（m）
 
@@ -138,6 +140,37 @@ def cumulative(path):
     for a, b in zip(path, path[1:]):
         total.append(total[-1] + meters(a, b))
     return total
+
+
+def turn(a, b, c):
+    """b で向きが何度変わるか（180 なら引き返し）"""
+    k = math.cos(math.radians(b[1]))
+    u = ((b[0] - a[0]) * k, b[1] - a[1])
+    v = ((c[0] - b[0]) * k, c[1] - b[1])
+    size = math.hypot(*u) * math.hypot(*v)
+    return math.degrees(math.acos(max(-1, min(1, (u[0] * v[0] + u[1] * v[1]) / size)))) if size else 0
+
+
+def cut_spikes(path):
+    """分岐の先まで行って戻る、とがった部分を短絡する。
+
+    大崎や田端の分岐は、国土数値情報では実際の渡り線がなく、線路の合流点まで行って戻る形になる。
+    """
+    path = list(path)
+    while True:
+        i = next((i for i in range(1, len(path) - 1) if turn(*path[i - 1:i + 2]) > 80), None)
+        if i is None:
+            return path
+        lo, hi = i - 1, i + 1
+        # 両側へ同じ距離ずつ離れ、線の間隔が SPIKE_GAP に達するところでつなぐ
+        while lo > 0 and hi < len(path) - 1 and meters(path[lo], path[hi]) < SPIKE_GAP:
+            if meters(path[lo], path[i]) <= meters(path[hi], path[i]):
+                lo -= 1
+            else:
+                hi += 1
+            if meters(path[lo], path[i]) > SPIKE_MAX:
+                raise SystemExit(f"線路を引き返しています（途中駅の指定を見直してください）: {path[i]}")
+        path[lo + 1:hi] = []
 
 
 def simplify(path):
@@ -325,16 +358,19 @@ def main():
         for dest in dests:
             stops = via
             if dest == "海老名" and station == "osaki":
-                stops = via + ["羽沢横浜国大", "西谷"]
+                stops = ["西大井", "武蔵小杉", "羽沢横浜国大", "西谷"]
             elif dest == "国府津" and station == "osaki":
                 stops = via + ["横浜", "戸塚"]
             elif dest == "大船" and line == "ＪＲ京浜東北線":
-                stops = via + ["桜木町"] * (station != "yokohama")
+                stops = [s for s in via if s != "桜木町"] + ["桜木町", "磯子"]   # 根岸線を通る
             elif dest == "赤羽":
                 stops = ["十条"]
             elif dest == "蒲田" or dest == "桜木町":
                 stops = []
-            path = rail.route(tracks, [origin or station_name, *stops, dest])
+            try:
+                path = cut_spikes(rail.route(tracks, [origin or station_name, *stops, dest]))
+            except SystemExit as e:
+                raise SystemExit(f"{station_name} {line} {dest}: {e}")
             found[dest] = path
         # 長い経路から順に見て、途中で終わる列車は同じ線の途中までとして持つ
         for dest, path in sorted(found.items(), key=lambda x: -cumulative(x[1])[-1]):
