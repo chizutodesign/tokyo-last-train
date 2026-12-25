@@ -10,13 +10,14 @@ const Glow = (() => {
   const toLinear = v => (v / 255) ** 2.2;
   const smooth = v => { const x = Math.min(1, Math.max(0, v)); return x * x * (3 - 2 * x); };
 
-  function paintFrame(color, frame) {
+  function paintFrame(color, frame, wide) {
     const time = frame / (FRAMES - 1);
     // まわりの光：小さく生まれ、広がりながら薄れる
-    const spread = 0.07 + 0.4 * (1 - (1 - time) ** 2);
-    const halo = 0.8 * smooth(time / 0.2) * (1 - time) ** 1.9;
+    // wide は、列車そのものが初めから広く光って消える形
+    const spread = wide ? 0.34 : 0.07 + 0.4 * (1 - (1 - time) ** 2);
+    const halo = wide ? 1.3 * smooth(time / 0.15) * (1 - time) ** 1.6 : 0.8 * smooth(time / 0.2) * (1 - time) ** 1.9;
     // 電球：すぐに灯り、冷めるにつれて白から橙に変わって、先に消える
-    const heat = smooth(time / 0.12) * (1 - smooth((time - 0.12) / 0.6));
+    const heat = wide ? 0 : smooth(time / 0.12) * (1 - smooth((time - 0.12) / 0.6));
     const bulb = [1, 0.3 + 0.4 * heat, 0.06 + 0.3 * heat].map(v => v * 5 * heat ** 1.5);
 
     const rgb = [1, 3, 5].map(i => toLinear(parseInt(color.slice(i, i + 2), 16)));
@@ -44,14 +45,14 @@ const Glow = (() => {
   }
 
   const frames = new Map();
-  function frameOf(color, frame) {
-    const key = `${color}/${frame}`;
-    if (!frames.has(key)) frames.set(key, paintFrame(color, frame));
+  function frameOf(color, frame, wide) {
+    const key = `${color}/${frame}/${wide}`;
+    if (!frames.has(key)) frames.set(key, paintFrame(color, frame, wide));
     return frames.get(key);
   }
 
   // time は 0（灯り始め）から 1（消える）まで
-  function draw(pen, x, y, radius, color, time) {
+  function draw(pen, x, y, radius, color, time, wide = false) {
     const position = time * (FRAMES - 1);
     const frame = Math.floor(position);
     pen.save();
@@ -59,20 +60,20 @@ const Glow = (() => {
     for (const [n, share] of [[frame, 1 - (position - frame)], [frame + 1, position - frame]]) {
       if (n >= FRAMES || !share) continue;
       pen.globalAlpha = share;
-      pen.drawImage(frameOf(color, n), x - radius, y - radius, radius * 2, radius * 2);
+      pen.drawImage(frameOf(color, n, wide), x - radius, y - radius, radius * 2, radius * 2);
     }
     pen.restore();
   }
 
   // 再生中に引っかからないよう、手の空いたときに少しずつ作っておく
-  function prepare(colors) {
+  function prepare(colors, wide = false) {
     const queue = [...new Set(colors)].flatMap(color => Array.from({ length: FRAMES }, (_, n) => [color, n]));
     const idle = window.requestIdleCallback || (run => setTimeout(() => run({ timeRemaining: () => 4 }), 30));
     const work = deadline => {
       do {
         const next = queue.shift();
         if (!next) return;
-        frameOf(...next);
+        frameOf(...next, wide);
       } while (deadline.timeRemaining() > 3);
       idle(work);
     };
