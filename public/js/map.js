@@ -6,7 +6,7 @@ const TIME_MAX = 25 * 60 + 30;
 const MINUTES_PER_SECOND = 4;   // 再生の速さ
 const TAIL_MINUTES = 3;         // 光の尾の長さ（分）
 const TAIL_STEPS = 12;
-const ARRIVAL_MINUTES = 2.5;    // 到着の輪が広がる時間（分）
+const LONGEST_KM = 110;         // 花火の大きさの基準。これだけ走ると最大になる
 
 // 区間の状態
 const LEVEL = { HIDDEN: 0, DONE: 1, RUNNING: 2, AVAILABLE: 3 };
@@ -179,7 +179,7 @@ function positionAt(train, minutes) {
 
 const FONT = ['Noto Sans Regular'];
 const JAPANESE_NAME = ['coalesce', ['get', 'name:ja'], ['get', 'name']];
-const COLORS = { land: '#0d0d12', water: '#172136', road: '#21212a', rail: '#2e2e3a', border: '#3a3a48' };
+const COLORS = { land: '#0a0a0a', water: '#15171c', road: '#1f1f23', rail: '#2a2a30', border: '#2c2c32' };
 
 function placeLabel(id, classes, minzoom, size, opacity) {
   return {
@@ -202,9 +202,9 @@ const BASE_STYLE = {
     { id: 'water', type: 'fill', source: 'base', 'source-layer': 'water', paint: { 'fill-color': COLORS.water } },
     { id: 'river', type: 'line', source: 'base', 'source-layer': 'waterway', paint: { 'line-color': COLORS.water } },
     {
-      id: 'road', type: 'line', source: 'base', 'source-layer': 'transportation',
+      id: 'road', type: 'line', source: 'base', 'source-layer': 'transportation', minzoom: 10,
       filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], true, false],
-      paint: { 'line-color': COLORS.road, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.4, 14, 4] }
+      paint: { 'line-color': COLORS.road, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.4, 14, 4] }
     },
     {
       id: 'road-minor', type: 'line', source: 'base', 'source-layer': 'transportation', minzoom: 12,
@@ -212,7 +212,7 @@ const BASE_STYLE = {
       paint: { 'line-color': COLORS.road, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.4, 16, 4] }
     },
     {
-      id: 'rail', type: 'line', source: 'base', 'source-layer': 'transportation', minzoom: 10,
+      id: 'rail', type: 'line', source: 'base', 'source-layer': 'transportation', minzoom: 11,
       filter: ['match', ['get', 'class'], ['rail', 'transit'], true, false],
       paint: { 'line-color': COLORS.rail, 'line-width': 0.7 }
     },
@@ -222,7 +222,7 @@ const BASE_STYLE = {
       paint: { 'line-color': COLORS.border, 'line-width': 0.8, 'line-dasharray': [3, 3] }
     },
     placeLabel('place-town', ['town', 'suburb', 'quarter'], 12, 11, 0.3),
-    placeLabel('place-city', ['city'], 0, 12, 0.35)
+    placeLabel('place-city', ['city'], 10, 12, 0.3)
   ]
 };
 
@@ -272,7 +272,7 @@ function addOverlay() {
   });
   map.addSource('terminals', {
     type: 'geojson',
-    data: collection(terminals.map(t => feature('Point', t.coord, { name: t.name }, t.id)))
+    data: collection(terminals.map(t => feature('Point', t.coord, { name: t.name, order: -Math.max(...t.trains.map(x => x.km)) }, t.id)))
   });
 
   const segmentLayer = (id, paint) => map.addLayer({
@@ -312,7 +312,7 @@ function addOverlay() {
     },
     paint: { 'text-halo-color': COLORS.land, 'text-halo-width': 1.8, ...paint }
   });
-  label('terminal-label', 'terminals', { layout: { 'text-size': 11 } }, {
+  label('terminal-label', 'terminals', { layout: { 'text-size': 11, 'symbol-sort-key': ['get', 'order'] } }, {
     'text-color': '#c9c9d4',
     'text-opacity': levelIs(LEVEL.AVAILABLE, 1, levelIs(LEVEL.RUNNING, 0.65, 0))
   });
@@ -320,6 +320,40 @@ function addOverlay() {
     'text-color': '#fff',
     'text-opacity': levelIs(LEVEL.AVAILABLE, 1, levelIs(LEVEL.HIDDEN, 0.25, 0.5))
   });
+}
+
+// 行き先の名前に路線アイコンを添える。路線が複数あれば横に並べる
+const ICON_SIZE = 14;
+const ICON_SCALE = 3;
+const iconImages = new Map();
+
+async function loadIcons() {
+  await Promise.all([...new Set(routes.map(r => r.line.icon_file))].map(async file => {
+    const image = new Image(64, 64);
+    image.src = file;
+    await image.decode().then(() => iconImages.set(file, image), () => {});
+  }));
+  updateTerminalIcons();
+}
+
+// 駅を選んでいるときは、その駅を出る路線のアイコンだけにする
+function updateTerminalIcons() {
+  if (!ready || !iconImages.size) return;
+  const prefix = `terminal-${selected ? selected.id : 'all'}-`;
+  for (const t of terminals) {
+    if (map.hasImage(prefix + t.id)) continue;
+    const files = t.trains.filter(x => !selected || x.station === selected).map(x => x.route.line.icon_file);
+    const icons = [...new Set(files)].map(f => iconImages.get(f)).filter(Boolean);
+    const step = (ICON_SIZE + 2) * ICON_SCALE;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, icons.length * step);
+    canvas.height = ICON_SIZE * ICON_SCALE;
+    const c = canvas.getContext('2d', { willReadFrequently: true });
+    icons.forEach((image, i) => c.drawImage(image, i * step, 0, canvas.height, canvas.height));
+    map.addImage(prefix + t.id, c.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: ICON_SCALE });
+  }
+  map.setLayoutProperty('terminal-label', 'text-field',
+    ['format', ['image', ['concat', prefix, ['to-string', ['id']]]], {}, ['get', 'name'], {}]);
 }
 
 // ---------------------------------------------------------------- 描画
@@ -377,6 +411,84 @@ function glowOf(color) {
   return glows.get(color);
 }
 
+// 発車の閃光と到着の花火。再生の速さに関係なく、実際の時間で1〜2秒かけて見せる
+const bursts = [];   // { train, start, life, radius, sparks, color }
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// 暗い路線色でも夜空で見えるよう、白を混ぜる
+function brighten(color, amount) {
+  const channels = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
+  return `rgb(${channels.map(c => Math.round(c + (255 - c) * amount)).join()})`;
+}
+
+function addDeparture(train) {
+  bursts.push({ train, start: performance.now(), life: 550, radius: 24, sparks: null });
+}
+
+function addFirework(train) {
+  const size = Math.min(1, Math.sqrt(train.km / LONGEST_KM));   // 1駅でも小さく開くよう、平方根にする
+  const { color } = train.route.line;
+  const shades = [brighten(color, 0.15), brighten(color, 0.4), brighten(color, 0.8)];
+  const sparks = [];
+  const count = calm.matches ? 0 : Math.round(14 + 58 * size);
+  for (let i = 0; i < count; i++) {
+    const inner = i % 3 === 0;   // 二重の輪にする
+    sparks.push({
+      angle: (i + Math.random() * 0.6) / count * Math.PI * 2,
+      reach: (inner ? 0.55 : 1) * (0.88 + Math.random() * 0.16),
+      color: shades[inner ? 2 : i % 2],
+      phase: Math.random() * 6
+    });
+  }
+  bursts.push({ train, start: performance.now(), life: 1000 + 1200 * size, radius: 16 + 84 * size, sparks });
+}
+
+// before から now までの間に発車・到着した列車。大きく飛んだときや戻したときは何もしない
+function addBursts(before) {
+  if (now <= before || now - before > 5) return;
+  for (const t of trains) {
+    if (!isShown(t)) continue;
+    if (t.dep > before && t.dep <= now) addDeparture(t);
+    if (t.arr > before && t.arr <= now) addFirework(t);
+  }
+}
+
+function drawBursts(place, zoom) {
+  const time = performance.now();
+  const grow = Math.max(0.75, Math.min(2, 1 + (zoom - 9) * 0.3));
+  pen.globalCompositeOperation = 'lighter';
+  for (let i = bursts.length - 1; i >= 0; i--) {
+    const { train, start, life, radius, sparks } = bursts[i];
+    const t = (time - start) / life;
+    if (t >= 1 || !isShown(train)) {
+      bursts.splice(i, 1);
+      continue;
+    }
+    const [x, y] = place(train.path, sparks ? train.km : 0, train.route.slot);
+    const size = radius * grow;
+    const flash = sparks ? size * (0.5 + t * 0.5) : size * (0.4 + t);
+    pen.globalAlpha = (sparks ? 0.9 : 0.8) * (1 - t) ** 2;
+    pen.drawImage(glowOf(train.route.line.color), x - flash, y - flash, flash * 2, flash * 2);
+    if (!sparks) continue;
+    const at = (spark, u) => {
+      const r = size * spark.reach * (1 - (1 - u) ** 3);
+      return [x + Math.cos(spark.angle) * r, y + Math.sin(spark.angle) * r + size * 0.3 * u * u];
+    };
+    pen.lineWidth = Math.max(1.1, size / 42);
+    for (const spark of sparks) {
+      const twinkle = t > 0.55 ? 0.65 + 0.35 * Math.sin(time / 35 + spark.phase) : 1;
+      pen.globalAlpha = Math.min(1, 1.5 * (1 - t)) * twinkle;
+      pen.strokeStyle = spark.color;
+      pen.beginPath();
+      pen.moveTo(...at(spark, Math.max(0, t - 0.1)));
+      pen.lineTo(...at(spark, t));
+      pen.stroke();
+    }
+  }
+  pen.globalCompositeOperation = 'source-over';
+  pen.globalAlpha = 1;
+}
+
 function resizeTrainCanvas() {
   const { clientWidth: width, clientHeight: height } = map.getContainer();
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -421,24 +533,11 @@ function drawTrains() {
   pen.lineCap = 'butt';   // 丸くすると、つなぎ目が重なって数珠のように見える
   const heads = [];
   for (const t of trains) {
-    if (!isShown(t) || now < t.dep || now >= t.arr + ARRIVAL_MINUTES) continue;
+    if (!isShown(t) || now < t.dep || now >= t.arr) continue;
     const { color } = t.route.line;
     const { slot } = t.route;
     const [x, y] = place(t.path, positionAt(t, now), slot);
     if (x < -300 || y < -300 || x > width + 300 || y > height + 300) continue;
-
-    if (now >= t.arr) {   // 到着の輪
-      const age = (now - t.arr) / ARRIVAL_MINUTES;
-      pen.beginPath();
-      pen.arc(x, y, 3 + 23 * age, 0, Math.PI * 2);
-      pen.fillStyle = pen.strokeStyle = color;
-      pen.globalAlpha = 0.45 * (1 - age);
-      pen.fill();
-      pen.globalAlpha = 1 - age;
-      pen.lineWidth = 1.5;
-      pen.stroke();
-      continue;
-    }
 
     pen.strokeStyle = color;
     pen.lineWidth = tailWidth;
@@ -462,10 +561,11 @@ function drawTrains() {
     pen.arc(x, y, dot, 0, Math.PI * 2);
     pen.fill();
   }
+  drawBursts(place, zoom);
 }
 
 function drawStatus() {
-  $('clock').textContent = toClock(now);
+  if (!live) $('clock').textContent = toClock(now);
   $('time-slider').setAttribute('aria-valuetext', toClock(now));
   const shown = trains.filter(isShown);
   const waiting = shown.filter(t => now < t.dep).length;
@@ -476,11 +576,13 @@ function drawStatus() {
 }
 
 function setTime(minutes) {
-  const before = Math.floor(now);
+  const before = now;
   now = Math.max(TIME_MIN, Math.min(TIME_MAX, minutes));
   $('time-slider').value = now;
+  if (ready) addBursts(before);
   drawTrains();
-  if (Math.floor(now) !== before) refresh();   // 時刻表は分単位なので、文字と線の明るさは1分ごとでよい
+  animate();
+  if (Math.floor(now) !== Math.floor(before)) refresh();   // 時刻表は分単位なので、文字と線の明るさは1分ごとでよい
 }
 
 function refresh() {
@@ -560,6 +662,7 @@ function selectStation(station) {
     $('train-info').classList.add('hidden');
     panelRows = [];
   }
+  updateTerminalIcons();
   refresh();
   drawTrains();
   fitTo(station && station.trains);
@@ -626,9 +729,32 @@ function onMapClick(event) {
 // ---------------------------------------------------------------- 再生
 
 let playing = false;
+let live = false;
+let liveTimer = null;
 let lastFrame = 0;
+let frameRequested = false;
+
+// 再生中か、花火が残っている間だけ描き続ける
+function animate() {
+  if (frameRequested || !(playing || bursts.length)) return;
+  frameRequested = true;
+  requestAnimationFrame(time => {
+    frameRequested = false;
+    // 別のタブを見ていた間は進めない
+    const elapsed = Math.max(0, Math.min(time - lastFrame, 200));
+    lastFrame = time;
+    if (playing) {
+      setTime(now + elapsed / 1000 * MINUTES_PER_SECOND);
+      if (now >= TIME_MAX) setPlaying(false);
+    } else {
+      drawTrains();
+    }
+    animate();
+  });
+}
 
 function setPlaying(value) {
+  if (value) setLive(false);
   playing = value;
   const button = $('play-btn');
   button.classList.toggle('playing', playing);
@@ -638,21 +764,54 @@ function setPlaying(value) {
   if (playing) {
     if (now >= TIME_MAX) setTime(TIME_MIN);
     lastFrame = performance.now();
-    requestAnimationFrame(step);
+    animate();
   }
 }
 
-function step(time) {
-  if (!playing) return;
-  // 別のタブを見ていた間は進めない
-  const elapsed = Math.max(0, Math.min(time - lastFrame, 200));
-  lastFrame = time;
-  setTime(now + elapsed / 1000 * MINUTES_PER_SECOND);
-  if (now >= TIME_MAX) {
-    setPlaying(false);
+// ---------------------------------------------------------------- LIVE
+
+// いまの時刻（分）。0時台・1時台は24時台・25時台とする
+function currentMinutes() {
+  const d = new Date();
+  const h = d.getHours();
+  return (h < 2 ? h + 24 : h) * 60 + d.getMinutes() + d.getSeconds() / 60 + d.getMilliseconds() / 60000;
+}
+
+function liveAvailable() {
+  const m = currentMinutes();
+  return m >= TIME_MIN && m < TIME_MAX;
+}
+
+function updateLiveButton() {
+  const button = $('now-btn');
+  button.classList.toggle('disabled', !liveAvailable());
+  button.classList.toggle('playing', live);
+  button.innerHTML = live ? 'LIVE<br>ON' : 'LIVE';
+  button.setAttribute('aria-pressed', live);
+}
+
+function syncLive() {
+  if (!liveAvailable()) {
+    setLive(false);
     return;
   }
-  requestAnimationFrame(step);
+  const m = currentMinutes();
+  setTime(m);
+  $('clock').textContent = `${toClock(m)}:${String(new Date().getSeconds()).padStart(2, '0')}`;
+}
+
+function setLive(value) {
+  if (live === value) return;
+  if (value) setPlaying(false);
+  live = value;
+  clearInterval(liveTimer);
+  updateLiveButton();
+  if (live) {
+    liveTimer = setInterval(syncLive, 200);
+    syncLive();
+  } else {
+    drawStatus();
+  }
 }
 
 // ---------------------------------------------------------------- 画面の部品
@@ -666,12 +825,16 @@ function setupControls() {
   slider.min = TIME_MIN;
   slider.max = TIME_MAX;
   slider.step = 'any';
-  slider.addEventListener('input', () => setTime(Number(slider.value)));
+  slider.addEventListener('input', () => {
+    setLive(false);
+    setTime(Number(slider.value));
+  });
   // step="any" では矢印キーの動きがブラウザ任せになるため、1分ずつにそろえる
   slider.addEventListener('keydown', event => {
     const move = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[event.key];
     if (!move) return;
     event.preventDefault();
+    setLive(false);
     setTime(Math.floor(now) + move);
   });
 
@@ -680,6 +843,11 @@ function setupControls() {
   select.addEventListener('change', () => selectStation(stations.find(s => s.id === select.value) || null));
 
   $('play-btn').addEventListener('click', () => setPlaying(!playing));
+  $('now-btn').addEventListener('click', () => {
+    if (live || liveAvailable()) setLive(!live);
+    else alert('LIVE機能は23:00〜25:30の間にお試しください');
+  });
+  setInterval(updateLiveButton, 60000);
   $('zoom-in').addEventListener('click', () => map.zoomIn());
   $('zoom-out').addEventListener('click', () => map.zoomOut());
   $('panel-close').addEventListener('click', closePanel);
@@ -695,12 +863,16 @@ function setupControls() {
 
 buildModel();
 setupControls();
+updateLiveButton();
+// 終電の時間帯に開いたときは、いまの時刻から始める
+if (liveAvailable() && currentMinutes() <= 24 * 60 + 30) setTime(currentMinutes());
 drawStatus();
 fitTo(null, false);
 
 map.on('load', () => {
   addOverlay();
   ready = true;
+  loadIcons();
   resizeTrainCanvas();
   refresh();
   drawTrains();

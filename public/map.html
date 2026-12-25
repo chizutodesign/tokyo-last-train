@@ -32,6 +32,7 @@
   <script src="https://unpkg.com/maplibre-gl@4.1.2/dist/maplibre-gl.js"></script>
   
   <link rel="stylesheet" href="./css/map.css">
+  <link rel="stylesheet" href="./css/nav.css">
 </head>
 <body>
 
@@ -43,13 +44,12 @@
   <h2>TOKYO LAST TRAIN MAP</h2>
 </div>
 
-<!-- モード切り替えボタン -->
-<a href="index.html" id="mode-btn">
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M19 12H5M12 19l-7-7 7-7"/>
-  </svg>
-  花火モード
-</a>
+<!-- 画面の切り替え -->
+<nav id="mode-nav" aria-label="画面の切り替え">
+  <a href="./#" data-mode="yamanote">山手線</a>
+  <a href="./#map" data-mode="station">駅から選ぶ</a>
+  <a href="map.html" data-mode="map" aria-current="page">地図</a>
+</nav>
 
 <!-- 終電情報パネル -->
 <div id="train-info" class="hidden">
@@ -79,7 +79,8 @@
     <ul>
       <li>再生ボタンか時間スライダーで時刻を進める</li>
       <li>明るい線は、まだ終電に乗れる区間</li>
-      <li>光の点は走行中の終電。終点に着くと消えます</li>
+      <li>光の点は走行中の終電。終点に着くと花火が開きます（遠くまで走るほど大きい）</li>
+      <li>LIVEボタンで、いまの時刻に合わせて表示（23:00〜25:30）</li>
       <li>駅の白い点を押すと、その駅の終電だけを表示</li>
       <li>線を押すと、その路線の時刻を表示</li>
     </ul>
@@ -88,6 +89,7 @@
     <ul>
       <li>地図：<a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></li>
       <li>地図ライブラリ：MapLibre GL JS</li>
+      <li>路線アイコン：Wikipediaより</li>
       <li>路線データ：「<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2025.html" target="_blank" rel="noopener noreferrer">国土数値情報（鉄道データ）</a>」（国土交通省、CC BY 4.0）を加工して作成</li>
       <li>時刻データ：公共交通オープンデータセンター、各鉄道事業者の時刻表</li>
     </ul>
@@ -104,6 +106,7 @@
 <div id="ui-container">
   <div id="controls">
     <div class="control-row">
+      <button id="now-btn">LIVE</button>
       <div id="clock">23:00</div>
       <button id="play-btn" aria-label="再生">
         <svg class="play-icon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">

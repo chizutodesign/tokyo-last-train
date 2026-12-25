@@ -773,9 +773,19 @@ function renderYamanoteLines() {
 
 timeSlider.addEventListener('input', updateTime);
 
+// 画面の切り替えボタンに、いまの画面を示す
+function updateModeNav() {
+  const mode = currentMode === 'yamanote' ? 'yamanote' : 'station';
+  document.querySelectorAll('#mode-nav a').forEach(a => {
+    if (a.dataset.mode === mode) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+}
+
 // URLハッシュ管理
 function updateHash(hash) {
   history.pushState(null, '', hash || '#');
+  updateModeNav();
 }
 
 function handleHashChange() {
@@ -809,9 +819,11 @@ function handleHashChange() {
         document.body.classList.remove('mode-detail');
         document.body.classList.remove('mode-yamanote');
       }
+      stopPlay();
       showYamanoteMode(true); // skipHashUpdate = true
     }
   }
+  updateModeNav();
 }
 
 window.addEventListener('popstate', handleHashChange);

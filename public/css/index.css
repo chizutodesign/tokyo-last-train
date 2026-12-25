@@ -425,7 +425,7 @@ input[type=range]::-moz-range-thumb {
 /* 戻るボタン */
 #back-btn {
   position: absolute;
-  top: 30px; left: 30px;
+  top: 86px; left: 30px;
   padding: 10px 20px;
   background: rgba(0, 0, 0, 0.6);
   border: 1px solid #444; border-radius: 30px;
@@ -446,95 +446,6 @@ input[type=range]::-moz-range-thumb {
 #back-btn:hover { background: rgba(50, 50, 50, 0.8); }
 #back-btn.visible { opacity: 1; pointer-events: auto; }
 
-/* 路線図ボタン（山手線モード時に表示、左上） */
-#map-btn {
-  position: absolute;
-  top: 30px;
-  left: 30px;
-  padding: 10px 20px;
-  background: rgba(0, 0, 0, 0.6);
-  border: 1px solid #444;
-  border-radius: 30px;
-  color: #fff;
-  font-family: 'Atkinson Hyperlegible Mono', monospace;
-  font-weight: bold;
-  cursor: pointer;
-  z-index: 100;
-  transition: opacity 0.3s;
-  -webkit-backdrop-filter: blur(5px);
-  backdrop-filter: blur(5px);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  opacity: 0;
-  pointer-events: none;
-}
-#map-btn:hover {
-  background: rgba(50, 50, 50, 0.8);
-}
-.mode-yamanote #map-btn { opacity: 1; pointer-events: auto; }
-
-/* 地図モードへのリンク（駅の詳細以外で表示、左上） */
-#geo-btn {
-  position: absolute;
-  top: 82px;
-  left: 30px;
-  padding: 10px 20px;
-  background: rgba(0, 0, 0, 0.6);
-  border: 1px solid #ff0055;
-  border-radius: 30px;
-  color: #fff;
-  font-weight: bold;
-  text-decoration: none;
-  z-index: 100;
-  -webkit-backdrop-filter: blur(5px);
-  backdrop-filter: blur(5px);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-#geo-btn:hover { background: rgba(50, 50, 50, 0.8); }
-.mode-detail #geo-btn { display: none; }
-
-/* 山手線モードボタン（路線図モード時に表示） */
-#yamanote-btn {
-  position: absolute;
-  bottom: 30px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 12px 20px;
-  background: rgba(0, 0, 0, 0.7);
-  border: 2px solid #9acd32;
-  border-radius: 30px;
-  color: #9acd32;
-  font-family: 'Atkinson Hyperlegible Mono', 'Noto Sans JP', monospace;
-  font-weight: bold;
-  font-size: 14px;
-  cursor: pointer;
-  z-index: 100;
-  transition: all 0.3s;
-  -webkit-backdrop-filter: blur(5px);
-  backdrop-filter: blur(5px);
-  box-shadow: 0 0 15px rgba(154, 205, 50, 0.3);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  text-align: center;
-}
-#yamanote-btn .mobile-break {
-  display: none;
-}
-#yamanote-btn img {
-  width: 20px;
-  height: 20px;
-}
-#yamanote-btn:hover {
-  background: #9acd32;
-  color: #000;
-  box-shadow: 0 0 25px rgba(154, 205, 50, 0.6);
-}
-.mode-detail #yamanote-btn,
-.mode-yamanote #yamanote-btn { opacity: 0; pointer-events: none; }
 
 /* ズームコントローラー */
 #zoom-controls {
@@ -755,6 +666,10 @@ input[type=range]::-moz-range-thumb {
 #fw-lines:has(.train-group:hover) .train-group:not(:hover) { opacity: 0.25; }
 #yamanote-lines:has(.train-group:hover) .train-group:not(:hover) { opacity: 0.25; }
 
+@media (max-width: 1140px) {
+  #back-btn { top: 160px; }
+}
+
 /* ========== スマホ対応 (Media Query) ========== */
 @media (max-width: 768px) {
   /* SVG描画はPC版に統一 - フォントサイズ変更なし */
@@ -764,14 +679,11 @@ input[type=range]::-moz-range-thumb {
   #title-container { width: calc(100% - 40px); padding: 12px 15px; }
   #title-container h1 { font-size: 2rem; letter-spacing: 0.25em; }
   #title-container h2 { font-size: 0.7rem; letter-spacing: 0.6em; }
-  #back-btn { top: 110px; left: 20px; font-size: 14px; padding: 8px 16px; }
-  #map-btn { top: 110px; left: 20px; font-size: 14px; padding: 8px 16px; }
-  #geo-btn { top: 156px; left: 20px; font-size: 14px; padding: 8px 16px; }
+  #back-btn { left: 15px; font-size: 13px; padding: 8px 14px; }
   #zoom-controls { top: 110px; right: 20px; }
   #info-btn { bottom: 20px; right: 20px; width: 36px; height: 36px; font-size: 18px; }
   .mode-detail #info-btn, .mode-yamanote #info-btn { bottom: 140px; }
   #detail-station-label { font-size: 30px; }
   #modal-content { padding: 20px; }
   #modal-content h2 { font-size: 1.5rem; }
-  #yamanote-btn .mobile-break { display: block; }
 }
