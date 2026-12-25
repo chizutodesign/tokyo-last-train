@@ -11,6 +11,7 @@ async function loadStationNames(env, url) {
 
 export async function onRequestGet({ env, params, request }) {
   const url = new URL(request.url);
+  if (params.id?.[0] === 'akanabe') return Response.redirect(new URL('/station/akabane', url), 301);   // 以前のつづり
   const page = await env.ASSETS.fetch(new URL('/', url));
 
   let id, name;

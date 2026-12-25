@@ -799,10 +799,11 @@ function updateUrl(path) {
   updateModeNav();
 }
 
-// 以前の # を使ったURLは、いまのURLに置き換える
+// 以前のURL（# を使ったものと、つづりを間違えていた赤羽）は、いまのURLに置き換える
 function replaceOldUrl() {
   const old = location.hash.match(/^#(map|station\/(.+))$/);
   if (old) history.replaceState(null, '', old[2] ? `/station/${old[2]}` : '/station');
+  if (location.pathname.startsWith('/station/akanabe')) history.replaceState(null, '', '/station/akabane');
 }
 
 // URLに合わせて画面を切り替える

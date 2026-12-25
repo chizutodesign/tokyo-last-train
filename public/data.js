@@ -801,7 +801,7 @@ const LOADED_DATA = {
       ]
     }, 
     {
-      "id": "akanabe",
+      "id": "akabane",
       "name": "赤羽",
       "pos": { "x": 0, "y": -470 },
       
