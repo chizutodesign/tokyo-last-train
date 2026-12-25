@@ -31,69 +31,6 @@
   <link href="https://unpkg.com/maplibre-gl@4.1.2/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@4.1.2/dist/maplibre-gl.js"></script>
   
-  <!-- Turf.js -->
-  <script src="https://unpkg.com/@turf/turf@7/turf.min.js"></script>
-  
-  <!-- 路線データ -->
-  <script src="./geojson/keisei-main-data.js"></script>
-  <script src="./geojson/toei-oedo-data.js"></script>
-  <script src="./geojson/toei-asakusa-data.js"></script>
-  <script src="./geojson/toei-shinjuku-data.js"></script>
-  <script src="./geojson/toei-mita-data.js"></script>
-  <!-- 東京メトロ -->
-  <script src="./geojson/tokyometro-ginza-data.js"></script>
-  <script src="./geojson/tokyometro-marunouchi-data.js"></script>
-  <script src="./geojson/tokyometro-hibiya-data.js"></script>
-  <script src="./geojson/tokyometro-tozai-data.js"></script>
-  <script src="./geojson/tokyometro-chiyoda-data.js"></script>
-  <script src="./geojson/tokyometro-yurakucho-data.js"></script>
-  <script src="./geojson/tokyometro-fukutoshin-data.js"></script>
-  <script src="./geojson/tokyometro-hanzomon-data.js"></script>
-  <script src="./geojson/tokyometro-namboku-data.js"></script>
-  <!-- 私鉄・JR -->
-  <script src="./geojson/keio-inokashira-data.js"></script>
-  <script src="./geojson/keio-main-data.js"></script>
-  <script src="./geojson/keio-new-data.js"></script>
-  <script src="./geojson/odakyu-odawara-data.js"></script>
-  <script src="./geojson/seibu-shinjuku-data.js"></script>
-  <script src="./geojson/tobu-isesaki-data.js"></script>
-  <script src="./geojson/tsukuba-express-data.js"></script>
-  <script src="./geojson/rinkai-data.js"></script>
-  <script src="./geojson/minatomirai-data.js"></script>
-  <script src="./geojson/jr-keiyo-data.js"></script>
-  <script src="./geojson/jr-yokosuka-data.js"></script>
-  <script src="./geojson/jr-takasaki-data.js"></script>
-  <script src="./geojson/jr-joban-data.js"></script>
-  <script src="./geojson/saitama-kosoku-data.js"></script>
-  <!-- 新規追加路線 -->
-  <script src="./geojson/sotetsu-shinyokohama-data.js"></script>
-  <script src="./geojson/keio-sagamihara-data.js"></script>
-  <script src="./geojson/jr-sobu-data.js"></script>
-  <script src="./geojson/odakyu-tama-data.js"></script>
-  <script src="./geojson/tokyu-oimachi-data.js"></script>
-  <script src="./geojson/tokyu-ikegami-data.js"></script>
-  <script src="./geojson/seibu-ikebukuro-data.js"></script>
-  <script src="./geojson/jr-chuo-data.js"></script>
-  <script src="./geojson/tokyu-denentoshi-data.js"></script>
-  <script src="./geojson/tokyu-toyoko-data.js"></script>
-  <script src="./geojson/jr-tokaido-data.js"></script>
-  <script src="./geojson/tobu-tojo-data.js"></script>
-  <script src="./geojson/yurikamome-data.js"></script>
-  <script src="./geojson/tokyo-monorail-data.js"></script>
-  <script src="./geojson/tokyu-tamagawa-data.js"></script>
-  <script src="./geojson/jr-tohoku-data.js"></script>
-  <script src="./geojson/jr-tohoku-saikyo-data.js"></script>
-  <script src="./geojson/toyo-kosoku-data.js"></script>
-  <script src="./geojson/nippori-toneri-data.js"></script>
-  <script src="./geojson/sotetsu-main-data.js"></script>
-  <script src="./geojson/keikyu-main-data.js"></script>
-  <script src="./geojson/tokyu-meguro-data.js"></script>
-  <script src="./geojson/yokohama-1gou-data.js"></script>
-  <script src="./geojson/yokohama-3gou-data.js"></script>
-  <script src="./geojson/yokohama-4gou-data.js"></script>
-  <script src="./geojson/yokohama-blue-data.js"></script>
-  <script src="./geojson/jr-negishi-data.js"></script>
-
   <link rel="stylesheet" href="./css/map.css">
 </head>
 <body>
@@ -116,47 +53,46 @@
 
 <!-- 終電情報パネル -->
 <div id="train-info" class="hidden">
-  <button class="close-btn" onclick="hideTrainInfo()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
-  <h3>
-    <img class="line-icon" src="./icons/ks.svg" alt="">
-    京成本線
-  </h3>
+  <button class="close-btn" id="panel-close" aria-label="閉じる"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+  <h3 id="panel-title"></h3>
   <div id="train-list"></div>
 </div>
 
 <!-- ズームコントローラー -->
 <div id="zoom-controls">
-  <div class="zoom-btn" onclick="zoomIn()">＋</div>
-  <div class="zoom-btn" onclick="zoomOut()">－</div>
+  <button class="zoom-btn" id="zoom-in" aria-label="拡大">＋</button>
+  <button class="zoom-btn" id="zoom-out" aria-label="縮小">－</button>
 </div>
 
 <!-- Infoボタン -->
-<button id="info-btn" onclick="showModal()">i</button>
+<button id="info-btn" aria-label="このサイトについて">i</button>
 
 <!-- モーダル -->
-<div id="modal-overlay" onclick="hideModal(event)">
-  <div id="modal-content" onclick="event.stopPropagation()">
-    <button id="modal-close" onclick="hideModal()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+<div id="modal-overlay">
+  <div id="modal-content">
+    <button id="modal-close" aria-label="閉じる"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     <h2>東京終電マップ</h2>
     <p class="modal-subtitle">TOKYO LAST TRAIN MAP</p>
-    <p>終電を「時間」で可視化するインタラクティブマップです。地図モードでは実際の路線ルートを確認できます。</p>
+    <p>終電を「時間」で可視化するインタラクティブマップです。地図モードでは、主要駅を出る終電が実際の路線を走る様子を見られます。</p>
 
     <h3>使い方</h3>
     <ul>
-      <li>時間スライダーで時刻を変更</li>
-      <li>終電が終了した区間は消えていきます</li>
-      <li>花火モードで詳細な終電情報を確認</li>
+      <li>再生ボタンか時間スライダーで時刻を進める</li>
+      <li>明るい線は、まだ終電に乗れる区間</li>
+      <li>光の点は走行中の終電。終点に着くと消えます</li>
+      <li>駅の白い点を押すと、その駅の終電だけを表示</li>
+      <li>線を押すと、その路線の時刻を表示</li>
     </ul>
 
     <h3>使用データ</h3>
     <ul>
-      <li>地図：OpenStreetMap contributors</li>
+      <li>地図：<a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></li>
       <li>地図ライブラリ：MapLibre GL JS</li>
-      <li>路線データ：国土数値情報</li>
+      <li>路線データ：「<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2025.html" target="_blank" rel="noopener noreferrer">国土数値情報（鉄道データ）</a>」（国土交通省、CC BY 4.0）を加工して作成</li>
       <li>時刻データ：公共交通オープンデータセンター、各鉄道事業者の時刻表</li>
     </ul>
 
-    <p style="font-size: 0.8rem; color: #888899; margin-top: 16px;">※平日ダイヤを基にしています。ダイヤ改正などにより実際と異なる場合がありますので、公式情報をご確認ください。</p>
+    <p style="font-size: 0.8rem; color: #888899; margin-top: 16px;">※列車の位置は、発車と到着の時刻から計算した目安です。実際の運行状況ではありません。<br>※平日ダイヤを基にしています。ダイヤ改正などにより実際と異なる場合がありますので、公式情報をご確認ください。</p>
 
     <p style="font-size: 0.8rem; color: #888899; margin-top: 16px;">本アプリの公共交通データの一部は、公共交通オープンデータセンターにおいて提供されるものです。公共交通事業者により提供されたデータを元にしていますが、必ずしも正確・完全なものとは限りません。表示内容について、公共交通事業者への直接の問い合わせは行わないでください。お問い合わせは <a href="https://x.com/chizutodesign" target="_blank" rel="noopener noreferrer" style="color: inherit;">X（@chizutodesign）</a> までお願いします。</p>
 
@@ -169,7 +105,7 @@
   <div id="controls">
     <div class="control-row">
       <div id="clock">23:00</div>
-      <button id="play-btn" onclick="togglePlay()">
+      <button id="play-btn" aria-label="再生">
         <svg class="play-icon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
           <path d="M8 5v14l11-7z"/>
         </svg>
@@ -178,11 +114,14 @@
         </svg>
       </button>
     </div>
-    <input type="range" id="time-slider" min="1380" max="1530" value="1380">
+    <input type="range" id="time-slider" min="1380" max="1530" value="1380" aria-label="時刻">
+    <div id="status"></div>
+    <select id="station-select" aria-label="駅を選ぶ"><option value="">すべての駅から</option></select>
   </div>
 </div>
 
 <script src="data.js"></script>
+<script src="routes.js"></script>
 <script src="./js/map.js"></script>
 
 </body>

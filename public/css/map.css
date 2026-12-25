@@ -231,94 +231,122 @@ input[type=range]::-moz-range-thumb {
 /* 終電情報パネル */
 #train-info {
   position: absolute;
-  top: 120px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 90px;
+  left: 30px;
+  width: 310px;
+  max-height: calc(100dvh - 160px);
+  display: flex;
+  flex-direction: column;
   background: rgba(0, 0, 0, 0.7);
   border: 1px solid #555;
   border-radius: 12px;
-  padding: 15px 18px;
-  z-index: 100;
+  padding: 15px 6px 15px 18px;
+  z-index: 101;
+  -webkit-backdrop-filter: blur(5px);
   backdrop-filter: blur(5px);
 }
 
+#train-info.hidden {
+  display: none;
+}
+
 #train-info h3 {
-  margin: 0;
-  padding-bottom: 8px;
-  border-bottom: 2px solid #2E5BE6;
-  font-size: 0.95rem;
-  font-family: 'Noto Sans JP', sans-serif;
-  color: #fff;
+  margin: 0 36px 0 0;
+  font-size: 1.05rem;
+}
+
+#train-list {
+  overflow-y: auto;
+  padding-right: 12px;
+}
+
+#train-info h4 {
+  margin: 14px 0 6px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid;
+  font-size: 0.85rem;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
 #train-info .line-icon {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
 }
 
-#train-info #train-list {
-  margin-top: 10px;
-}
-
-#train-info .train-item {
-  font-size: 0.9rem;
-  color: #fff;
-  margin: 6px 0;
-  display: flex;
+.train-item {
+  display: grid;
+  grid-template-columns: 3.4em 1fr auto 4em;
   align-items: baseline;
-  gap: 10px;
-  white-space: nowrap;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: 0.9rem;
 }
 
-#train-info .train-item .dest {
-  font-family: 'Noto Sans JP', sans-serif;
+.train-item .dest {
   font-weight: bold;
 }
 
-#train-info .train-item .suffix {
-  font-size: 0.7rem;
-  color: #888;
-  margin-left: 2px;
+.train-item .arrive,
+.train-item .state {
+  font-size: 0.72rem;
+  color: #999;
+  text-align: right;
+  white-space: nowrap;
 }
 
-#train-info .train-item .time {
-  font-family: 'Atkinson Hyperlegible Mono', monospace;
+.train-item .state {
+  color: #fff;
 }
 
-#train-info .train-item.ended {
-  color: #555;
+.train-item.running .state {
+  color: #ff6b9a;
 }
 
-#train-info .train-item.ended .suffix {
-  color: #444;
-}
-
-/* 非表示状態 */
-#train-info.hidden {
-  display: none;
+.train-item.ended,
+.train-item.ended .arrive,
+.train-item.ended .state {
+  color: #666;
 }
 
 #train-info .close-btn {
   position: absolute;
-  top: 5px;
-  right: 5px;
+  top: 8px;
+  right: 8px;
   background: none;
   border: none;
   color: #888;
   cursor: pointer;
-  transition: color 0.2s;
   padding: 5px;
   display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 #train-info .close-btn:hover {
   color: #fff;
+}
+
+/* 残り本数と駅の選択 */
+#status {
+  font-size: 0.8rem;
+  color: #bbb;
+}
+
+#station-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 8px 34px 8px 16px;
+  border: 1px solid #555;
+  border-radius: 20px;
+  background: rgba(0, 0, 0, 0.4) url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23aaa' stroke-width='2'><path d='M1 1l5 5 5-5'/></svg>") no-repeat right 14px center;
+  color: #fff;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+#station-select option {
+  background: #111;
 }
 
 /* ズームコントローラー */
@@ -331,7 +359,7 @@ input[type=range]::-moz-range-thumb {
   background: rgba(0, 0, 0, 0.6);
   border: 1px solid #555; color: #fff;
   font-size: 20px; border-radius: 5px;
-  cursor: pointer;
+  cursor: pointer; padding: 0;
   display: flex; align-items: center; justify-content: center;
   transition: background 0.2s;
   -webkit-backdrop-filter: blur(5px);
@@ -451,10 +479,20 @@ input[type=range]::-moz-range-thumb {
   color: #fff;
 }
 
-/* MapLibreのコントロールを非表示 */
-.maplibregl-ctrl-attrib,
-.maplibregl-ctrl-logo {
-  display: none !important;
+#modal-content li a {
+  color: inherit;
+}
+
+/* 地図の出典 */
+.maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib {
+  margin: 0;
+  background: rgba(0, 0, 0, 0.5);
+  color: #999;
+  font-size: 10px;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: #999;
 }
 
 /* レスポンシブ */
@@ -479,9 +517,32 @@ input[type=range]::-moz-range-thumb {
     top: 110px;
     right: 15px;
   }
+  #ui-container {
+    width: 100%;
+    padding: 10px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  #controls {
+    gap: 6px;
+  }
   #info-btn {
-    bottom: 160px;
+    top: 215px;
+    bottom: auto;
     right: 15px;
+  }
+  #train-info {
+    top: auto;
+    bottom: calc(222px + env(safe-area-inset-bottom, 0px));
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-height: 30dvh;
+  }
+  /* 出典は操作パネルに隠れないよう、すぐ上に出す */
+  .maplibregl-ctrl-bottom-left {
+    bottom: calc(186px + env(safe-area-inset-bottom, 0px));
+  }
+  .maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib {
+    background: none;
   }
   #modal-content {
     padding: 20px;

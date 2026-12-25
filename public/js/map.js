@@ -1,1248 +1,635 @@
-// 駅の座標（station.geojsonから抽出）
-const STATION_COORDS = {
-  // 京成本線
-  '日暮里': [139.7715, 35.7280],
-  '京成高砂': [139.8666, 35.7509],
-  '京成津田沼': [140.0248, 35.6836],
-  '京成佐倉': [140.2299, 35.7252],
-  // 都営大江戸線
-  '新宿': [139.6994, 35.6876],
-  '都庁前': [139.6926, 35.6906],
-  '光が丘': [139.6292, 35.7585],
-  // 都営浅草線
-  '五反田': [139.7242, 35.6271],
-  '西馬込': [139.7063, 35.5873],
-  // 都営新宿線
-  '岩本町': [139.7752, 35.6956],
-  '馬喰横山': [139.7829, 35.6920],
-  '大島': [139.8344, 35.6898],
-  '本八幡': [139.9269, 35.7234],
-  // 都営三田線
-  '巣鴨': [139.7380, 35.7338],
-  '高島平': [139.6613, 35.7889],
-  '西高島平': [139.6457, 35.7919],
-  // 東京メトロ
-  '渋谷': [139.7016, 35.6580],
-  '浅草': [139.7978, 35.7107],
-  '荻窪': [139.6198, 35.7042],
-  '中野坂上': [139.6838, 35.6970],
-  '中目黒': [139.6989, 35.6441],
-  '中野': [139.6656, 35.7057],
-  '西船橋': [139.9585, 35.7208],
-  '代々木上原': [139.6795, 35.6687],
-  '綾瀬': [139.8260, 35.7625],
-  '和光市': [139.6129, 35.7884],
-  '新木場': [139.8266, 35.6458],
-  '押上': [139.8138, 35.7085],
-  '赤羽岩淵': [139.7220, 35.7820],
-  '池袋': [139.7109, 35.7295],
-  '上野': [139.7775, 35.7141],
-  '恵比寿': [139.7101, 35.6467],
-  '大手町': [139.7673, 35.6867],
-  '永田町': [139.7390, 35.6783],
-  '駒込': [139.7469, 35.7368],
-  '飯田橋': [139.7445, 35.7019],
-  '原宿': [139.7025, 35.6702],
-  '北千住': [139.8050, 35.7495],
-  '高田馬場': [139.7044, 35.7129],
-  '西日暮里': [139.7668, 35.7320],
-  '有楽町': [139.7630, 35.6748],
-  '錦糸町': [139.8149, 35.6960],
-  '妙典': [139.9375, 35.6857],
-  // 私鉄・JR追加分
-  '大崎': [139.7283, 35.6197],
-  '品川': [139.7387, 35.6285],
-  '秋葉原': [139.7730, 35.6984],
-  '横浜': [139.6221, 35.4659],
-  '吉祥寺': [139.5795, 35.7032],
-  '桜上水': [139.6282, 35.6693],
-  '京王八王子': [139.3390, 35.6578],
-  '海老名': [139.3908, 35.4522],
-  '本川越': [139.4824, 35.9089],
-  '南栗橋': [139.7108, 36.0570],
-  'つくば': [140.1106, 35.8590],
-  '元町・中華街': [139.6507, 35.4421],
-  '蘇我': [140.1183, 35.5770],
-  '久里浜': [139.7012, 35.2300],
-  '籠原': [139.3843, 36.1422],
-  '松戸': [139.9006, 35.7847],
-  '浦和美園': [139.7170, 35.8616],
-  '東京': [139.7671, 35.6812],
-  // 中間駅
-  '新習志野': [140.0231, 35.6608],
-  '守谷': [139.9756, 35.9508],
-  '経堂': [139.6333, 35.6467],
-  '富士見ヶ丘': [139.5938, 35.6867],
-  '上石神井': [139.5977, 35.7277],
-  '東京テレポート': [139.7779, 35.6268],
-  '鳩ケ谷': [139.7410, 35.8320],
-  // 新規追加路線の駅
-  '蒲田': [139.7160, 35.5625],
-  '雪が谷大塚': [139.6828, 35.5900],
-  '小手指': [139.4670, 35.7888],
-  '保谷': [139.5666, 35.7520],
-  '高尾': [139.2824, 35.6420],
-  '武蔵小金井': [139.5064, 35.6996],
-  '中央林間': [139.4382, 35.5066],
-  '鷺沼': [139.5793, 35.5783],
-  '元住吉': [139.6544, 35.5656],
-  '日吉': [139.6467, 35.5536],
-  '奥沢': [139.6708, 35.6065],
-  '小田原': [139.1543, 35.2565],
-  '大船': [139.5315, 35.3519],
-  '成増': [139.6319, 35.7770],
-  '森林公園': [139.3960, 36.0068],
-  '有明': [139.7934, 35.6324],
-  '豊洲': [139.7966, 35.6535],
-  '新橋': [139.7589, 35.6666],
-  '目黒': [139.7158, 35.6337],
-  '大宮': [139.6236, 35.9063],
-  '東葉勝田台': [140.1438, 35.7278],
-  '見沼代親水公園': [139.7708, 35.8152],
-  '二俣川': [139.4964, 35.4604],
-  '湘南台': [139.4676, 35.3972],
-  '京急川崎': [139.6966, 35.5323],
-  '京急久里浜': [139.7008, 35.2235],
-  '千葉': [140.1131, 35.6131],
-  '津田沼': [140.0236, 35.6836],
-  // 追加
-  '平塚': [139.3491, 35.3285],
-  'かしわ台': [139.4159, 35.4668],
-  // 横浜地下鉄・京浜東北
-  '上永谷': [139.5456, 35.3939],
-  'あざみ野': [139.5533, 35.5683],
-  '桜木町': [139.6310, 35.4508],
-  '南浦和': [139.6669, 35.8487],
-  '中山': [139.5401, 35.5130],
-  '関内': [139.6308, 35.4440],
-  '北春日部': [139.7443, 35.9899],
-  '竹ノ塚': [139.7907, 35.7944],
-  '大月': [138.9427, 35.6133]
+// 地図モード
+// data.js（終電の時刻）と routes.js（経路）を組み合わせ、終電が走る様子を地図に描く。
+
+const TIME_MIN = 23 * 60;
+const TIME_MAX = 25 * 60 + 30;
+const MINUTES_PER_SECOND = 4;   // 再生の速さ
+const TAIL_MINUTES = 3;         // 光の尾の長さ（分）
+const HEAD_KM = 0.15;
+const ARRIVAL_MINUTES = 2.5;    // 到着の輪が広がる時間（分）
+
+// 区間の状態
+const LEVEL = { HIDDEN: 0, DONE: 1, RUNNING: 2, AVAILABLE: 3 };
+
+// 駅をまたいで同じ列車になる、名前の違う路線（上流の路線: 下流の路線）
+const THROUGH_SERVICE = {
+  '東京メトロ日比谷線': '東武伊勢崎線',
+  '東京メトロ半蔵門線': '東武伊勢崎線',
+  '東京メトロ千代田線': '東京メトロ千代田線（ＪＲ常磐線各駅停車）',
+  '東急東横線・みなとみらい線': 'みなとみらい線'
 };
 
-// GeoJSON変数へのマッピング（const変数はwindowに追加されないため）
-const GEOJSON_MAP = {
-  'keisei-main': () => typeof KEISEI_MAIN_GEOJSON !== 'undefined' ? KEISEI_MAIN_GEOJSON : null,
-  'toei-oedo': () => typeof TOEI_OEDO_GEOJSON !== 'undefined' ? TOEI_OEDO_GEOJSON : null,
-  'toei-asakusa': () => typeof TOEI_ASAKUSA_GEOJSON !== 'undefined' ? TOEI_ASAKUSA_GEOJSON : null,
-  'toei-shinjuku': () => typeof TOEI_SHINJUKU_GEOJSON !== 'undefined' ? TOEI_SHINJUKU_GEOJSON : null,
-  'toei-mita': () => typeof TOEI_MITA_GEOJSON !== 'undefined' ? TOEI_MITA_GEOJSON : null,
-  // 東京メトロ
-  'ginza': () => typeof TOKYOMETRO_GINZA_GEOJSON !== 'undefined' ? TOKYOMETRO_GINZA_GEOJSON : null,
-  'marunouchi': () => typeof TOKYOMETRO_MARUNOUCHI_GEOJSON !== 'undefined' ? TOKYOMETRO_MARUNOUCHI_GEOJSON : null,
-  'hibiya-south': () => typeof TOKYOMETRO_HIBIYA_GEOJSON !== 'undefined' ? TOKYOMETRO_HIBIYA_GEOJSON : null,
-  'hibiya-north': () => typeof TOKYOMETRO_HIBIYA_GEOJSON !== 'undefined' ? TOKYOMETRO_HIBIYA_GEOJSON : null,
-  'tozai-east': () => typeof TOKYOMETRO_TOZAI_GEOJSON !== 'undefined' ? TOKYOMETRO_TOZAI_GEOJSON : null,
-  'tozai-west': () => typeof TOKYOMETRO_TOZAI_GEOJSON !== 'undefined' ? TOKYOMETRO_TOZAI_GEOJSON : null,
-  'chiyoda-west': () => typeof TOKYOMETRO_CHIYODA_GEOJSON !== 'undefined' ? TOKYOMETRO_CHIYODA_GEOJSON : null,
-  'chiyoda-north': () => typeof TOKYOMETRO_CHIYODA_GEOJSON !== 'undefined' ? TOKYOMETRO_CHIYODA_GEOJSON : null,
-  'yurakucho-west': () => typeof TOKYOMETRO_YURAKUCHO_GEOJSON !== 'undefined' ? TOKYOMETRO_YURAKUCHO_GEOJSON : null,
-  'yurakucho-east': () => typeof TOKYOMETRO_YURAKUCHO_GEOJSON !== 'undefined' ? TOKYOMETRO_YURAKUCHO_GEOJSON : null,
-  'hanzomon': () => typeof TOKYOMETRO_HANZOMON_GEOJSON !== 'undefined' ? TOKYOMETRO_HANZOMON_GEOJSON : null,
-  'namboku': () => typeof TOKYOMETRO_NAMBOKU_GEOJSON !== 'undefined' ? TOKYOMETRO_NAMBOKU_GEOJSON : null,
-  'fukutoshin': () => typeof TOKYOMETRO_FUKUTOSHIN_GEOJSON !== 'undefined' ? TOKYOMETRO_FUKUTOSHIN_GEOJSON : null,
-  // 私鉄・JR
-  'keio-inokashira': () => typeof KEIO_INOKASHIRA_GEOJSON !== 'undefined' ? KEIO_INOKASHIRA_GEOJSON : null,
-  'keio-new': () => typeof KEIO_NEW_GEOJSON !== 'undefined' ? KEIO_NEW_GEOJSON : null,
-  'keio-main': () => typeof KEIO_MAIN_GEOJSON !== 'undefined' ? KEIO_MAIN_GEOJSON : null,
-  'odakyu-odawara': () => typeof ODAKYU_ODAWARA_GEOJSON !== 'undefined' ? ODAKYU_ODAWARA_GEOJSON : null,
-  'seibu-shinjuku': () => typeof SEIBU_SHINJUKU_GEOJSON !== 'undefined' ? SEIBU_SHINJUKU_GEOJSON : null,
-  'tobu-isesaki': () => typeof TOBU_ISESAKI_GEOJSON !== 'undefined' ? TOBU_ISESAKI_GEOJSON : null,
-  'tsukuba-express': () => typeof TSUKUBA_EXPRESS_GEOJSON !== 'undefined' ? TSUKUBA_EXPRESS_GEOJSON : null,
-  'rinkai': () => typeof RINKAI_GEOJSON !== 'undefined' ? RINKAI_GEOJSON : null,
-  'minatomirai': () => typeof MINATOMIRAI_GEOJSON !== 'undefined' ? MINATOMIRAI_GEOJSON : null,
-  'jr-keiyo': () => typeof JR_KEIYO_GEOJSON !== 'undefined' ? JR_KEIYO_GEOJSON : null,
-  'jr-yokosuka': () => typeof JR_YOKOSUKA_GEOJSON !== 'undefined' ? JR_YOKOSUKA_GEOJSON : null,
-  'jr-takasaki': () => typeof JR_TAKASAKI_GEOJSON !== 'undefined' ? JR_TAKASAKI_GEOJSON : null,
-  'jr-joban': () => typeof JR_JOBAN_GEOJSON !== 'undefined' ? JR_JOBAN_GEOJSON : null,
-  'saitama-kosoku': () => typeof SAITAMA_KOSOKU_GEOJSON !== 'undefined' ? SAITAMA_KOSOKU_GEOJSON : null,
-  // 新規追加路線
-  'sotetsu-shinyokohama': () => typeof SOTETSU_SHINYOKOHAMA_GEOJSON !== 'undefined' ? SOTETSU_SHINYOKOHAMA_GEOJSON : null,
-  'keio-sagamihara': () => typeof KEIO_SAGAMIHARA_GEOJSON !== 'undefined' ? KEIO_SAGAMIHARA_GEOJSON : null,
-  'jr-sobu': () => typeof JR_SOBU_GEOJSON !== 'undefined' ? JR_SOBU_GEOJSON : null,
-  'odakyu-tama': () => typeof ODAKYU_TAMA_GEOJSON !== 'undefined' ? ODAKYU_TAMA_GEOJSON : null,
-  'tokyu-oimachi': () => typeof TOKYU_OIMACHI_GEOJSON !== 'undefined' ? TOKYU_OIMACHI_GEOJSON : null,
-  'tokyu-ikegami': () => typeof TOKYU_IKEGAMI_GEOJSON !== 'undefined' ? TOKYU_IKEGAMI_GEOJSON : null,
-  'seibu-ikebukuro': () => typeof SEIBU_IKEBUKURO_GEOJSON !== 'undefined' ? SEIBU_IKEBUKURO_GEOJSON : null,
-  'jr-chuo': () => typeof JR_CHUO_GEOJSON !== 'undefined' ? JR_CHUO_GEOJSON : null,
-  'tokyu-denentoshi': () => typeof TOKYU_DENENTOSHI_GEOJSON !== 'undefined' ? TOKYU_DENENTOSHI_GEOJSON : null,
-  'tokyu-toyoko': () => typeof TOKYU_TOYOKO_GEOJSON !== 'undefined' ? TOKYU_TOYOKO_GEOJSON : null,
-  'jr-tokaido': () => typeof JR_TOKAIDO_GEOJSON !== 'undefined' ? JR_TOKAIDO_GEOJSON : null,
-  'tobu-tojo': () => typeof TOBU_TOJO_GEOJSON !== 'undefined' ? TOBU_TOJO_GEOJSON : null,
-  'yurikamome': () => typeof YURIKAMOME_GEOJSON !== 'undefined' ? YURIKAMOME_GEOJSON : null,
-  'tokyo-monorail': () => typeof TOKYO_MONORAIL_GEOJSON !== 'undefined' ? TOKYO_MONORAIL_GEOJSON : null,
-  'tokyu-tamagawa': () => typeof TOKYU_TAMAGAWA_GEOJSON !== 'undefined' ? TOKYU_TAMAGAWA_GEOJSON : null,
-  'jr-tohoku': () => typeof JR_TOHOKU_GEOJSON !== 'undefined' ? JR_TOHOKU_GEOJSON : null,
-  'jr-tohoku-saikyo': () => typeof JR_TOHOKU_SAIKYO_GEOJSON !== 'undefined' ? JR_TOHOKU_SAIKYO_GEOJSON : null,
-  'toyo-kosoku': () => typeof TOYO_KOSOKU_GEOJSON !== 'undefined' ? TOYO_KOSOKU_GEOJSON : null,
-  'nippori-toneri': () => typeof NIPPORI_TONERI_GEOJSON !== 'undefined' ? NIPPORI_TONERI_GEOJSON : null,
-  'sotetsu-main': () => typeof SOTETSU_MAIN_GEOJSON !== 'undefined' ? SOTETSU_MAIN_GEOJSON : null,
-  'keikyu-main': () => typeof KEIKYU_MAIN_GEOJSON !== 'undefined' ? KEIKYU_MAIN_GEOJSON : null,
-  'tokyu-meguro': () => typeof TOKYU_MEGURO_GEOJSON !== 'undefined' ? TOKYU_MEGURO_GEOJSON : null,
-  'yokohama-1gou': () => typeof YOKOHAMA_1GOU_GEOJSON !== 'undefined' ? YOKOHAMA_1GOU_GEOJSON : null,
-  'yokohama-3gou': () => typeof YOKOHAMA_3GOU_GEOJSON !== 'undefined' ? YOKOHAMA_3GOU_GEOJSON : null,
-  'yokohama-4gou': () => typeof YOKOHAMA_4GOU_GEOJSON !== 'undefined' ? YOKOHAMA_4GOU_GEOJSON : null,
-  'yokohama-blue': () => typeof YOKOHAMA_BLUE_GEOJSON !== 'undefined' ? YOKOHAMA_BLUE_GEOJSON : null,
-  'jr-negishi': () => typeof JR_NEGISHI_GEOJSON !== 'undefined' ? JR_NEGISHI_GEOJSON : null
-};
+const $ = id => document.getElementById(id);
 
-// 路線設定（起点駅、終点駅、data.jsの駅ID）
-const LINE_CONFIG = {
-  'keisei-main': {
-    startStation: '京成佐倉',
-    endStation: '日暮里',
-    stationId: 'nippori',
-    lineName: '京成本線'
-  },
-  'toei-oedo': {
-    startStation: '光が丘',
-    endStation: '新宿',
-    stationId: 'shinjuku',
-    lineName: '都営大江戸線'
-  },
-  'toei-asakusa': {
-    startStation: '西馬込',
-    endStation: '五反田',
-    stationId: 'gotanda',
-    lineName: '都営浅草線'
-  },
-  'toei-shinjuku': {
-    startStation: '本八幡',
-    endStation: '岩本町',
-    stationId: 'akihabara',
-    lineName: '都営新宿線'
-  },
-  'toei-mita': {
-    startStation: '西高島平',
-    endStation: '巣鴨',
-    stationId: 'sugamo',
-    lineName: '都営三田線'
-  },
-  // 東京メトロ
-  'ginza': {
-    startStation: '浅草',
-    endStation: '上野',
-    stationId: 'ueno',
-    lineName: '東京メトロ銀座線'
-  },
-  'marunouchi': {
-    startStation: '荻窪',
-    endStation: '新宿',
-    stationId: 'shinjuku',
-    lineName: '東京メトロ丸ノ内線'
-  },
-  'hibiya-south': {
-    startStation: '中目黒',
-    endStation: '恵比寿',
-    stationId: 'ebisu',
-    lineName: '東京メトロ日比谷線'
-  },
-  'hibiya-north': {
-    startStation: '北千住',
-    endStation: '上野',
-    stationId: 'ueno',
-    lineName: '東京メトロ日比谷線'
-  },
-  'tozai-east': {
-    startStation: '西船橋',
-    endStation: '大手町',
-    stationId: 'tokyo',
-    lineName: '東京メトロ東西線'
-  },
-  'tozai-west': {
-    startStation: '中野',
-    endStation: '高田馬場',
-    stationId: 'takadanobaba',
-    lineName: '東京メトロ東西線'
-  },
-  'chiyoda-west': {
-    startStation: '代々木上原',
-    endStation: '原宿',
-    stationId: 'harajuku',
-    lineName: '東京メトロ千代田線'
-  },
-  'chiyoda-north': {
-    startStation: '綾瀬',
-    endStation: '西日暮里',
-    stationId: 'nishinippori',
-    lineName: '東京メトロ千代田線'
-  },
-  'yurakucho-west': {
-    startStation: '和光市',
-    endStation: '池袋',
-    stationId: 'ikebukuro',
-    lineName: '東京メトロ有楽町線',
-    offset: -3
-  },
-  'yurakucho-east': {
-    startStation: '新木場',
-    endStation: '有楽町',
-    stationId: 'yurakucho',
-    lineName: '東京メトロ有楽町線'
-  },
-  'hanzomon': {
-    startStation: '押上',
-    endStation: '錦糸町',
-    stationId: 'kinshicho',
-    lineName: '東京メトロ半蔵門線'
-  },
-  'namboku': {
-    startStation: '赤羽岩淵',
-    endStation: '駒込',
-    stationId: 'komagome',
-    lineName: '東京メトロ南北線'
-  },
-  'fukutoshin': {
-    startStation: '和光市',
-    endStation: '池袋',
-    stationId: 'ikebukuro',
-    lineName: '東京メトロ副都心線',
-    offset: 3
-  },
-  // 私鉄・JR
-  'keio-inokashira': {
-    startStation: '吉祥寺',
-    endStation: '渋谷',
-    stationId: 'shibuya',
-    lineName: '京王井の頭線'
-  },
-  'keio-new': {
-    startStation: '桜上水',
-    endStation: '新宿',
-    stationId: 'shinjuku',
-    lineName: '京王新線'
-  },
-  'keio-main': {
-    startStation: '京王八王子',
-    endStation: '新宿',
-    stationId: 'shinjuku',
-    lineName: '京王本線'
-  },
-  'odakyu-odawara': {
-    startStation: '海老名',
-    endStation: '新宿',
-    stationId: 'shinjuku',
-    lineName: '小田急小田原線'
-  },
-  'seibu-shinjuku': {
-    startStation: '本川越',
-    endStation: '高田馬場',
-    stationId: 'takadanobaba',
-    lineName: '西武新宿線'
-  },
-  'tobu-isesaki': {
-    startStation: '南栗橋',
-    endStation: '北千住',
-    stationId: 'kitasenju',
-    lineName: '東武伊勢崎線'
-  },
-  'tsukuba-express': {
-    startStation: 'つくば',
-    endStation: '秋葉原',
-    stationId: 'akihabara',
-    lineName: 'つくばエクスプレス'
-  },
-  'rinkai': {
-    startStation: '新木場',
-    endStation: '大崎',
-    stationId: 'osaki',
-    lineName: 'りんかい線'
-  },
-  'minatomirai': {
-    startStation: '元町・中華街',
-    endStation: '横浜',
-    stationId: 'yokohama',
-    lineName: 'みなとみらい線'
-  },
-  'jr-keiyo': {
-    startStation: '蘇我',
-    endStation: '東京',
-    stationId: 'tokyo',
-    lineName: 'ＪＲ京葉線'
-  },
-  'jr-yokosuka': {
-    startStation: '久里浜',
-    endStation: '品川',
-    stationId: 'shinagawa',
-    lineName: 'ＪＲ横須賀線'
-  },
-  'jr-takasaki': {
-    startStation: '籠原',
-    endStation: '上野',
-    stationId: 'ueno',
-    lineName: 'ＪＲ高崎線'
-  },
-  'jr-joban': {
-    startStation: '松戸',
-    endStation: '北千住',
-    stationId: 'kitasenju',
-    lineName: 'ＪＲ常磐線快速'
-  },
-  'saitama-kosoku': {
-    startStation: '浦和美園',
-    endStation: '赤羽岩淵',
-    stationId: 'komagome',
-    lineName: '東京メトロ南北線'
-  },
-  // 新規追加路線
-  'tokyu-ikegami': {
-    startStation: '蒲田',
-    endStation: '五反田',
-    stationId: 'gotanda',
-    lineName: '東急池上線'
-  },
-  'seibu-ikebukuro': {
-    startStation: '小手指',
-    endStation: '池袋',
-    stationId: 'ikebukuro',
-    lineName: '西武池袋線'
-  },
-  'jr-chuo': {
-    startStation: '大月',
-    endStation: '新宿',
-    stationId: 'shinjuku',
-    lineName: 'ＪＲ中央線'
-  },
-  'tokyu-denentoshi': {
-    startStation: '中央林間',
-    endStation: '渋谷',
-    stationId: 'shibuya',
-    lineName: '東急田園都市線'
-  },
-  'tokyu-toyoko': {
-    startStation: '元町・中華街',
-    endStation: '渋谷',
-    stationId: 'shibuya',
-    lineName: '東急東横線・みなとみらい線'
-  },
-  'jr-tokaido': {
-    startStation: '小田原',
-    endStation: '品川',
-    stationId: 'shinagawa',
-    lineName: 'ＪＲ東海道線'
-  },
-  'tobu-tojo': {
-    startStation: '森林公園',
-    endStation: '池袋',
-    stationId: 'ikebukuro',
-    lineName: '東武東上線'
-  },
-  'yurikamome': {
-    startStation: '豊洲',
-    endStation: '新橋',
-    stationId: 'shimbashi',
-    lineName: 'ゆりかもめ'
-  },
-  'jr-tohoku-saikyo': {
-    startStation: '大宮',
-    endStation: '池袋',
-    stationId: 'ikebukuro',
-    lineName: 'ＪＲ埼京線'
-  },
-  'toyo-kosoku': {
-    startStation: '東葉勝田台',
-    endStation: '西船橋',
-    stationId: 'tokyo',
-    lineName: '東葉高速線'
-  },
-  'nippori-toneri': {
-    startStation: '見沼代親水公園',
-    endStation: '西日暮里',
-    stationId: 'nishinippori',
-    lineName: '日暮里・舎人ライナー'
-  },
-  'sotetsu-main': {
-    startStation: '海老名',
-    endStation: '横浜',
-    stationId: 'yokohama',
-    lineName: '相鉄本線'
-  },
-  'keikyu-main': {
-    startStation: '京急久里浜',
-    endStation: '品川',
-    stationId: 'shinagawa',
-    lineName: '京急本線'
-  },
-  'tokyu-meguro': {
-    startStation: '日吉',
-    endStation: '目黒',
-    stationId: 'meguro',
-    lineName: '東急目黒線'
-  },
-  'jr-sobu': {
-    startStation: '千葉',
-    endStation: '東京',
-    stationId: 'tokyo',
-    lineName: 'ＪＲ総武快速線'
-  },
-  // 横浜市営地下鉄ブルーライン（統合GeoJSON使用）
-  'yokohama-blue-north': {
-    geojsonKey: 'yokohama-blue',
-    startStation: 'あざみ野',
-    endStation: '横浜',
-    stationId: 'yokohama',
-    lineName: '横浜市営地下鉄ブルーライン（あざみ野方面）'
-  },
-  'yokohama-blue-south': {
-    geojsonKey: 'yokohama-blue',
-    startStation: '湘南台',
-    endStation: '横浜',
-    stationId: 'yokohama',
-    lineName: '横浜市営地下鉄ブルーライン（湘南台方面）'
-  },
-  // 京浜東北線（東北本線の線路を使用）
-  'keihin-tohoku-north': {
-    geojsonKey: 'jr-tohoku',
-    startStation: '大宮',
-    endStation: '東京',
-    stationId: 'tabata',
-    lineName: 'ＪＲ京浜東北線',
-    offset: 4
-  },
-  // 京浜東北線（東海道本線の線路を使用）
-  'keihin-tohoku-south': {
-    geojsonKey: 'jr-tokaido',
-    startStation: '東京',
-    endStation: '横浜',
-    stationId: 'shinagawa',
-    lineName: 'ＪＲ京浜東北線',
-    offset: 4
-  },
-  // 根岸線（京浜東北線の一部）
-  'jr-negishi': {
-    startStation: '大船',
-    endStation: '横浜',
-    stationId: 'yokohama',
-    lineName: 'ＪＲ京浜東北線'
-  }
-};
+// ---------------------------------------------------------------- 時刻
 
-// 各路線のデータを保持
-const lineData = {};
-// 現在選択中の路線ID
-let currentLineId = null;
+function toMinutes(text) {
+  const [h, m] = text.split(':').map(Number);
+  return (h < 4 ? h + 24 : h) * 60 + m;
+}
 
-// data.jsから路線データを初期化
-function initLineData() {
-  if (typeof LOADED_DATA === 'undefined') {
-    console.error('LOADED_DATA is not defined');
-    return;
+function toClock(minutes) {
+  const m = Math.floor(minutes);
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+}
+
+// ---------------------------------------------------------------- 経路
+
+function kmBetween(a, b) {
+  const x = (a[0] - b[0]) * 111.32 * Math.cos((a[1] + b[1]) * Math.PI / 360);
+  return Math.hypot(x, (a[1] - b[1]) * 110.94);
+}
+
+class Path {
+  constructor(coords) {
+    this.coords = coords;
+    this.at = [0];
+    for (let i = 1; i < coords.length; i++) {
+      this.at.push(this.at[i - 1] + kmBetween(coords[i - 1], coords[i]));
+    }
+    this.length = this.at[this.at.length - 1];
   }
 
-  for (const [lineId, config] of Object.entries(LINE_CONFIG)) {
-    const station = LOADED_DATA.stations.find(s => s.id === config.stationId);
-    if (station && station.lines) {
-      const line = station.lines.find(l => l.name === config.lineName);
-      if (line) {
-        lineData[lineId] = {
-          config: config,
-          info: line,
-          trains: line.trains,
-          geojson: null // 後で設定
+  // km を含む区間の番号（区間 i は coords[i] から coords[i+1]）
+  indexAt(km) {
+    let lo = 0, hi = this.at.length - 2;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (this.at[mid] <= km) lo = mid; else hi = mid - 1;
+    }
+    return lo;
+  }
+
+  point(km) {
+    const i = this.indexAt(km);
+    const [a, b] = [this.coords[i], this.coords[i + 1]];
+    const t = Math.max(0, Math.min(1, (km - this.at[i]) / (this.at[i + 1] - this.at[i] || 1)));
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  }
+
+  slice(from, to) {
+    const middle = this.coords.slice(this.indexAt(from) + 1, this.indexAt(to) + 1);
+    return [this.point(from), ...middle, this.point(to)];
+  }
+}
+
+// ---------------------------------------------------------------- データ
+
+const stations = [];   // { id, name, routes, coord }
+const routes = [];     // { station, line, slot, trains }
+const trains = [];     // { station, route, path, dest, dep, arr, km, stops, joined }
+const segments = [];   // { id, route, trains }
+const terminals = [];  // { id, name, coord, trains }
+
+function buildModel() {
+  for (const s of LOADED_DATA.stations) {
+    const station = { id: s.id, name: s.name, routes: [] };
+    for (const line of s.lines) {
+      const shape = ROUTES[`${s.id}|${line.name}`];
+      if (!shape) {
+        console.warn(`経路がありません: ${s.name} ${line.name}（scripts/build_routes.py を実行してください）`);
+        continue;
+      }
+      const route = { station, line, slot: shape.slot, trains: [] };
+      const paths = shape.paths.map(coords => new Path(coords));
+      for (const t of line.trains) {
+        const to = shape.to[t.dest];
+        if (!to) {
+          console.warn(`行き先の経路がありません: ${s.name} ${line.name} ${t.dest}`);
+          continue;
+        }
+        const path = paths[to[0]];
+        const train = {
+          station, route, path,
+          dest: t.dest, dep: toMinutes(t.dep), arr: toMinutes(t.arr),
+          km: path.length * to[1],
+          stops: [],        // 途中駅の [時刻, km]。同じ列車が別の駅にも載っているときに入る
+          joined: false     // 上流の駅の列車にまとめたら true
         };
+        route.trains.push(train);
+        trains.push(train);
       }
-    }
-  }
-}
-
-// 終電情報パネルを更新
-function updateTrainInfoPanel(lineId) {
-  const data = lineData[lineId];
-  if (!data || !data.info) return;
-
-  const titleEl = document.querySelector('#train-info h3');
-  if (titleEl) {
-    const iconSrc = data.info.icon_file || './icons/default.svg';
-    titleEl.innerHTML = `<img class="line-icon" src="${iconSrc}" alt="">${data.info.name}`;
-    titleEl.style.borderColor = data.info.color;
-  }
-}
-
-// 時刻を分に変換（24時間超対応）
-function timeToMinutes(timeStr) {
-  let [h, m] = timeStr.split(':').map(Number);
-  // 4時未満は翌日扱い
-  if (h < 4) h += 24;
-  return h * 60 + m;
-}
-
-// 分を時刻文字列に変換
-function minutesToTime(minutes) {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return `${h}:${m.toString().padStart(2, '0')}`;
-}
-
-// 再生機能
-let isPlaying = false;
-let playInterval = null;
-
-function togglePlay() {
-  const btn = document.getElementById('play-btn');
-  isPlaying = !isPlaying;
-
-  if (isPlaying) {
-    btn.classList.add('playing');
-    btn.querySelector('.play-icon').style.display = 'none';
-    btn.querySelector('.pause-icon').style.display = 'block';
-
-    playInterval = setInterval(() => {
-      const slider = document.getElementById('time-slider');
-      let val = parseInt(slider.value) + 1;
-      if (val > parseInt(slider.max)) {
-        val = parseInt(slider.min);
+      // 列車の終点ごとに区切る
+      for (const path of paths) {
+        const own = route.trains.filter(t => t.path === path);
+        let from = 0;
+        for (const km of [...new Set(own.map(t => t.km))].sort((a, b) => a - b)) {
+          segments.push({
+            id: segments.length + 1, route,
+            coords: path.slice(from, km),
+            trains: own.filter(t => t.km >= km)
+          });
+          from = km;
+        }
       }
-      slider.value = val;
-      updateClock(val);
-      updateAllLines(val);
-    }, 50);
-  } else {
-    btn.classList.remove('playing');
-    btn.querySelector('.play-icon').style.display = 'block';
-    btn.querySelector('.pause-icon').style.display = 'none';
-    clearInterval(playInterval);
-  }
-}
-
-// ズーム機能
-function zoomIn() {
-  map.zoomIn();
-}
-
-function zoomOut() {
-  map.zoomOut();
-}
-
-// モーダル表示/非表示
-function showModal() {
-  document.getElementById('modal-overlay').classList.add('visible');
-}
-
-function hideModal(event) {
-  if (!event || event.target === document.getElementById('modal-overlay')) {
-    document.getElementById('modal-overlay').classList.remove('visible');
-  }
-}
-
-// ESCキーでモーダルを閉じる
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    hideModal();
-    hideTrainInfo();
-  }
-});
-
-// 終電情報パネル表示/非表示
-function showTrainInfo(x, y) {
-  const panel = document.getElementById('train-info');
-  panel.classList.remove('hidden');
-
-  // クリック位置が指定されていれば、その近くに表示
-  if (x !== undefined && y !== undefined) {
-    const panelRect = panel.getBoundingClientRect();
-    const padding = 20;
-
-    // 画面からはみ出さないように調整
-    let left = x - panelRect.width / 2;
-    let top = y + padding;
-
-    // 右端チェック
-    if (left + panelRect.width > window.innerWidth - padding) {
-      left = window.innerWidth - panelRect.width - padding;
+      station.routes.push(route);
+      routes.push(route);
     }
-    // 左端チェック
-    if (left < padding) {
-      left = padding;
+    if (!station.routes.length) continue;
+    const starts = station.routes.map(r => r.trains[0].path.coords[0]);
+    station.coord = [0, 1].map(i => starts.reduce((sum, c) => sum + c[i], 0) / starts.length);
+    station.trains = station.routes.flatMap(r => r.trains);
+    station.index = stations.push(station);
+  }
+  joinSameTrains();
+  for (const t of trains) {
+    let terminal = terminals.find(x => x.name === t.dest && kmBetween(x.coord, t.path.point(t.km)) < 1);
+    if (!terminal) {
+      terminal = { id: terminals.length + 1, name: t.dest, coord: t.path.point(t.km), trains: [] };
+      terminals.push(terminal);
     }
-    // 下端チェック（下にはみ出す場合は上に表示）
-    if (top + panelRect.height > window.innerHeight - padding) {
-      top = y - panelRect.height - padding;
-    }
-    // 上端チェック
-    if (top < padding) {
-      top = padding;
-    }
-
-    panel.style.left = left + 'px';
-    panel.style.top = top + 'px';
-    panel.style.transform = 'none';
+    terminal.trains.push(t);
   }
 }
 
-// パネルがクリックで固定されているか
-let isPanelPinned = false;
-
-function hideTrainInfo() {
-  document.getElementById('train-info').classList.add('hidden');
-  isPanelPinned = false;
+// 新宿と中野の大月行きのように、1本の列車が複数の駅に載っているものをまとめる
+function joinSameTrains() {
+  for (const t of trains) {
+    const upstream = trains.find(u =>
+      u !== t && u.dest === t.dest && u.arr === t.arr && u.dep < t.dep && u.km > t.km &&
+      (u.route.line.name === t.route.line.name || THROUGH_SERVICE[u.route.line.name] === t.route.line.name));
+    if (upstream) {
+      t.joined = true;
+      upstream.stops.push([t.dep, upstream.km - t.km]);
+    }
+  }
+  for (const t of trains) {
+    t.stops = [[t.dep, 0], ...t.stops.sort((a, b) => a[0] - b[0]), [t.arr, t.km]];
+  }
 }
 
-// パネル外クリックで閉じる（マップクリック直後は無視）
-let justClickedMap = false;
-document.addEventListener('click', (e) => {
-  if (justClickedMap) {
-    justClickedMap = false;
-    return;
+// その時刻に列車がいる位置（km）。駅の間は一定の速さとみなす
+function positionAt(train, minutes) {
+  const { stops } = train;
+  if (minutes <= stops[0][0]) return 0;
+  for (let i = 1; i < stops.length; i++) {
+    const [t0, k0] = stops[i - 1];
+    const [t1, k1] = stops[i];
+    if (minutes < t1) return k0 + (k1 - k0) * (minutes - t0) / (t1 - t0);
   }
-  const panel = document.getElementById('train-info');
-  if (!panel.classList.contains('hidden') && !panel.contains(e.target)) {
-    hideTrainInfo();
-  }
-});
+  return train.km;
+}
 
-// 地図を初期化
+// ---------------------------------------------------------------- 地図
+
+const FONT = ['Noto Sans Regular'];
+const JAPANESE_NAME = ['coalesce', ['get', 'name:ja'], ['get', 'name']];
+const COLORS = { land: '#0d0d12', water: '#172136', road: '#21212a', rail: '#2e2e3a', border: '#3a3a48' };
+
+function placeLabel(id, classes, minzoom, size, opacity) {
+  return {
+    id, minzoom, type: 'symbol', source: 'base', 'source-layer': 'place',
+    filter: ['match', ['get', 'class'], classes, true, false],
+    layout: { 'text-field': JAPANESE_NAME, 'text-font': FONT, 'text-size': size },
+    paint: {
+      'text-color': '#fff', 'text-opacity': opacity,
+      'text-halo-color': COLORS.land, 'text-halo-width': 1.2
+    }
+  };
+}
+
+const BASE_STYLE = {
+  version: 8,
+  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  sources: { base: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' } },
+  layers: [
+    { id: 'land', type: 'background', paint: { 'background-color': COLORS.land } },
+    { id: 'water', type: 'fill', source: 'base', 'source-layer': 'water', paint: { 'fill-color': COLORS.water } },
+    { id: 'river', type: 'line', source: 'base', 'source-layer': 'waterway', paint: { 'line-color': COLORS.water } },
+    {
+      id: 'road', type: 'line', source: 'base', 'source-layer': 'transportation',
+      filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], true, false],
+      paint: { 'line-color': COLORS.road, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.4, 14, 4] }
+    },
+    {
+      id: 'road-minor', type: 'line', source: 'base', 'source-layer': 'transportation', minzoom: 12,
+      filter: ['match', ['get', 'class'], ['secondary', 'tertiary', 'minor'], true, false],
+      paint: { 'line-color': COLORS.road, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.4, 16, 4] }
+    },
+    {
+      id: 'rail', type: 'line', source: 'base', 'source-layer': 'transportation', minzoom: 10,
+      filter: ['match', ['get', 'class'], ['rail', 'transit'], true, false],
+      paint: { 'line-color': COLORS.rail, 'line-width': 0.7 }
+    },
+    {
+      id: 'border', type: 'line', source: 'base', 'source-layer': 'boundary',
+      filter: ['==', ['get', 'admin_level'], 4],
+      paint: { 'line-color': COLORS.border, 'line-width': 0.8, 'line-dasharray': [3, 3] }
+    },
+    placeLabel('place-town', ['town', 'suburb', 'quarter'], 12, 11, 0.3),
+    placeLabel('place-city', ['city'], 0, 12, 0.35)
+  ]
+};
+
 const map = new maplibregl.Map({
   container: 'map',
-  style: {
-    version: 8,
-    sources: {
-      'osm-tiles': {
-        type: 'raster',
-        tiles: [
-          'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-        ],
-        tileSize: 256,
-        attribution: '© OpenStreetMap contributors'
-      }
-    },
-    layers: [
-      {
-        id: 'osm-tiles',
-        type: 'raster',
-        source: 'osm-tiles',
-        minzoom: 0,
-        maxzoom: 19,
-        paint: {
-          'raster-saturation': -1,
-          'raster-brightness-max': 0.3
-        }
-      }
-    ]
-  },
-  center: [139.95, 35.72],
-  zoom: 9.5
+  style: BASE_STYLE,
+  center: [139.75, 35.72],
+  zoom: 9,
+  minZoom: 7,
+  maxZoom: 15,
+  attributionControl: false,
+  dragRotate: false,
+  pitchWithRotate: false,
+  touchPitch: false
 });
-
-// 2点間の距離を計算
-function distance(p1, p2) {
-  const dx = p1[0] - p2[0];
-  const dy = p1[1] - p2[1];
-  return Math.sqrt(dx * dx + dy * dy);
-}
-
-// GeoJSONをLineStringに変換（複数フィーチャーを正しい順序で結合）
-function convertToLineString(geojsonData, startCoord) {
-  // 全てのセグメントを収集
-  const segments = [];
-  for (const feature of geojsonData.features) {
-    if (feature.geometry.type === 'MultiLineString') {
-      for (const line of feature.geometry.coordinates) {
-        if (line.length >= 2) segments.push([...line]);
-      }
-    } else if (feature.geometry.type === 'LineString') {
-      if (feature.geometry.coordinates.length >= 2) {
-        segments.push([...feature.geometry.coordinates]);
-      }
-    }
-  }
-
-  if (segments.length === 0) return null;
-  if (segments.length === 1) {
-    return {
-      type: 'Feature',
-      properties: geojsonData.features[0]?.properties || {},
-      geometry: { type: 'LineString', coordinates: segments[0] }
-    };
-  }
-
-  // 起点座標が指定されていれば、最も近いセグメントから開始
-  let startIdx = 0;
-  if (startCoord) {
-    let minDist = Infinity;
-    for (let i = 0; i < segments.length; i++) {
-      const seg = segments[i];
-      const d1 = distance(startCoord, seg[0]);
-      const d2 = distance(startCoord, seg[seg.length - 1]);
-      const d = Math.min(d1, d2);
-      if (d < minDist) {
-        minDist = d;
-        startIdx = i;
-        // 起点に近い方を先頭にする
-        if (d2 < d1) {
-          segments[i] = seg.reverse();
-        }
-      }
-    }
-  }
-
-  // 開始セグメントを取り出す
-  const ordered = [segments.splice(startIdx, 1)[0]];
-
-  // 接続の閾値（これより離れていたら接続しない）
-  const CONNECT_THRESHOLD = 0.1; // 約10km
-
-  while (segments.length > 0) {
-    const currentEnd = ordered[ordered.length - 1][ordered[ordered.length - 1].length - 1];
-    const currentStart = ordered[0][0];
-
-    let bestIdx = -1;
-    let bestDist = Infinity;
-    let bestReverse = false;
-    let bestPrepend = false;
-
-    for (let i = 0; i < segments.length; i++) {
-      const seg = segments[i];
-      const segStart = seg[0];
-      const segEnd = seg[seg.length - 1];
-
-      // 現在の末尾に繋げる
-      const d1 = distance(currentEnd, segStart);
-      if (d1 < bestDist) { bestDist = d1; bestIdx = i; bestReverse = false; bestPrepend = false; }
-
-      const d2 = distance(currentEnd, segEnd);
-      if (d2 < bestDist) { bestDist = d2; bestIdx = i; bestReverse = true; bestPrepend = false; }
-
-      // 現在の先頭に繋げる
-      const d3 = distance(currentStart, segEnd);
-      if (d3 < bestDist) { bestDist = d3; bestIdx = i; bestReverse = false; bestPrepend = true; }
-
-      const d4 = distance(currentStart, segStart);
-      if (d4 < bestDist) { bestDist = d4; bestIdx = i; bestReverse = true; bestPrepend = true; }
-    }
-
-    // 閾値を超えていたら終了（離れすぎているセグメントは無視）
-    if (bestIdx === -1 || bestDist > CONNECT_THRESHOLD) break;
-
-    let seg = segments.splice(bestIdx, 1)[0];
-    if (bestReverse) seg.reverse();
-
-    if (bestPrepend) {
-      ordered.unshift(seg);
-    } else {
-      ordered.push(seg);
-    }
-  }
-
-  // 全セグメントを1つの配列に結合
-  const allCoords = [];
-  for (const seg of ordered) {
-    if (allCoords.length > 0) {
-      // 重複点をスキップ
-      const last = allCoords[allCoords.length - 1];
-      const first = seg[0];
-      if (distance(last, first) < 0.0001) {
-        allCoords.push(...seg.slice(1));
-      } else {
-        allCoords.push(...seg);
-      }
-    } else {
-      allCoords.push(...seg);
-    }
-  }
-
-  return {
-    type: 'Feature',
-    properties: geojsonData.features[0]?.properties || {},
-    geometry: { type: 'LineString', coordinates: allCoords }
-  };
-}
-
-// 路線GeoJSONを読み込み・処理
-function loadLineGeoJSON(lineId) {
-  const config = LINE_CONFIG[lineId];
-  if (!config) return null;
-
-  try {
-    // GEOJSON_MAPからGeoJSONを取得（geojsonKeyがあればそちらを使用）
-    const geojsonKey = config.geojsonKey || lineId;
-    const getGeoJSON = GEOJSON_MAP[geojsonKey];
-    const rawData = getGeoJSON ? getGeoJSON() : null;
-    if (!rawData) {
-      console.warn(`GeoJSON not found for: ${geojsonKey} (lineId: ${lineId})`);
-      return null;
-    }
-
-    // 起点座標を取得
-    const startCoord = STATION_COORDS[config.startStation];
-
-    // LineStringに変換（起点座標を渡す）
-    const fullLine = convertToLineString(rawData, startCoord);
-
-    // 起点〜終点の区間を切り出す
-    const startPoint = turf.point(STATION_COORDS[config.startStation]);
-    const endPoint = turf.point(STATION_COORDS[config.endStation]);
-
-    try {
-      const sliced = turf.lineSlice(startPoint, endPoint, fullLine);
-
-      // 座標順序を確認：起点が先頭に来るように
-      const coords = sliced.geometry.coordinates;
-      const firstCoord = coords[0];
-      const lastCoord = coords[coords.length - 1];
-      const startCoord = STATION_COORDS[config.startStation];
-
-      const distToFirst = distance(startCoord, firstCoord);
-      const distToLast = distance(startCoord, lastCoord);
-
-      // 起点が末尾に近い場合は座標を反転
-      if (distToLast < distToFirst) {
-        sliced.geometry.coordinates = coords.reverse();
-      }
-      return sliced;
-    } catch (e) {
-      console.warn(`Slice failed for ${lineId}, using full line:`, e);
-      return fullLine;
-    }
-  } catch (e) {
-    console.error(`GeoJSON load error for ${lineId}:`, e);
-    return null;
-  }
-}
-
-// 全路線のGeoJSONを読み込み
-function loadAllGeoJSON() {
-  for (const lineId of Object.keys(LINE_CONFIG)) {
-    if (lineData[lineId]) {
-      lineData[lineId].geojson = loadLineGeoJSON(lineId);
-    }
-  }
-}
-
-// 路線レイヤーが初期化済みかどうか
-let layersInitialized = false;
-
-// 空のGeoJSON
-const emptyGeoJSON = {
-  type: 'Feature',
-  properties: {},
-  geometry: {
-    type: 'LineString',
-    coordinates: []
-  }
-};
-
-// 路線レイヤーを初期化（全路線分）
-function initializeLayers() {
-  if (layersInitialized) return;
-
-  // 各路線のレイヤーを作成
-  for (const [lineId, data] of Object.entries(lineData)) {
-    if (!data.geojson) continue;
-
-    const color = data.info?.color || '#1e90ff';
-    const offset = data.config?.offset || 0;
-
-    // 背景（終了区間）レイヤー - 路線色で薄く表示
-    map.addSource(`full-${lineId}`, {
-      type: 'geojson',
-      data: data.geojson
-    });
-    map.addLayer({
-      id: `full-${lineId}`,
-      type: 'line',
-      source: `full-${lineId}`,
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': color, 'line-width': 3, 'line-opacity': 0.2, 'line-offset': offset }
-    });
-
-    // アクティブ区間用ソース
-    map.addSource(`active-${lineId}`, {
-      type: 'geojson',
-      data: emptyGeoJSON
-    });
-
-    // グロー効果レイヤー
-    map.addLayer({
-      id: `glow-${lineId}`,
-      type: 'line',
-      source: `active-${lineId}`,
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#ffffff', 'line-width': 10, 'line-opacity': 0, 'line-blur': 6, 'line-offset': offset }
-    });
-
-    // アクティブ区間レイヤー
-    map.addLayer({
-      id: `active-${lineId}`,
-      type: 'line',
-      source: `active-${lineId}`,
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': color, 'line-width': 4, 'line-opacity': 1, 'line-offset': offset }
-    });
-
-    // クリックイベント（アクティブ区間）
-    map.on('click', `active-${lineId}`, (e) => {
-      justClickedMap = true;
-      isPanelPinned = true;
-      currentLineId = lineId;
-      updateTrainInfoPanel(lineId);
-      updateTrainList(parseInt(document.getElementById('time-slider').value), lineId);
-      showTrainInfo(e.point.x, e.point.y);
-    });
-
-    // クリックイベント（背景）
-    map.on('click', `full-${lineId}`, (e) => {
-      justClickedMap = true;
-      isPanelPinned = true;
-      currentLineId = lineId;
-      updateTrainInfoPanel(lineId);
-      updateTrainList(parseInt(document.getElementById('time-slider').value), lineId);
-      showTrainInfo(e.point.x, e.point.y);
-    });
-
-    // ホバーイベント（アクティブ区間）
-    map.on('mouseenter', `active-${lineId}`, (e) => {
-      map.getCanvas().style.cursor = 'pointer';
-      map.setPaintProperty(`glow-${lineId}`, 'line-opacity', 0.6);
-      // PCのみ、固定されていない場合はホバーでパネル表示
-      if (!('ontouchstart' in window) && !isPanelPinned) {
-        currentLineId = lineId;
-        updateTrainInfoPanel(lineId);
-        updateTrainList(parseInt(document.getElementById('time-slider').value), lineId);
-        showTrainInfo(e.point.x, e.point.y);
-      }
-    });
-    map.on('mouseleave', `active-${lineId}`, () => {
-      map.getCanvas().style.cursor = '';
-      map.setPaintProperty(`glow-${lineId}`, 'line-opacity', 0);
-      // 固定されていない場合のみ閉じる
-      if (!isPanelPinned) {
-        hideTrainInfo();
-      }
-    });
-
-    // ホバーイベント（背景）
-    map.on('mouseenter', `full-${lineId}`, (e) => {
-      map.getCanvas().style.cursor = 'pointer';
-      // PCのみ、固定されていない場合はホバーでパネル表示
-      if (!('ontouchstart' in window) && !isPanelPinned) {
-        currentLineId = lineId;
-        updateTrainInfoPanel(lineId);
-        updateTrainList(parseInt(document.getElementById('time-slider').value), lineId);
-        showTrainInfo(e.point.x, e.point.y);
-      }
-    });
-    map.on('mouseleave', `full-${lineId}`, () => {
-      map.getCanvas().style.cursor = '';
-      // 固定されていない場合のみ閉じる
-      if (!isPanelPinned) {
-        hideTrainInfo();
-      }
-    });
-  }
-
-  // 全路線のレイヤー追加後に、駅マーカーを追加（線より上に表示）
-  for (const [lineId, data] of Object.entries(lineData)) {
-    if (!data.geojson) continue;
-    const offset = data.config?.offset || 0;
-
-    try {
-      const coords = data.geojson?.geometry?.coordinates;
-      if (coords && coords.length > 0) {
-        const endCoords = coords[coords.length - 1];
-        map.addSource(`terminal-${lineId}`, {
-          type: 'geojson',
-          data: { type: 'Feature', geometry: { type: 'Point', coordinates: endCoords }, properties: {} }
-        });
-        map.addLayer({
-          id: `terminal-${lineId}`,
-          type: 'circle',
-          source: `terminal-${lineId}`,
-          paint: {
-            'circle-radius': 4,
-            'circle-color': '#ffffff',
-            'circle-opacity': 0.6,
-            'circle-translate': [offset, 0]
-          }
-        });
-      }
-    } catch (e) {
-      console.warn(`Failed to add terminal marker for ${lineId}:`, e);
-    }
-  }
-
-  layersInitialized = true;
-}
-
-// 特定路線のアクティブ区間を更新
-function updateLineActive(lineId, slicedLine) {
-  if (!layersInitialized) return;
-
-  const source = map.getSource(`active-${lineId}`);
-  if (source) {
-    source.setData(slicedLine || emptyGeoJSON);
-  }
-}
-
-// 駅座標からGeoJSON上の位置を取得
-function getStationLocation(stationName, geojson) {
-  const coords = STATION_COORDS[stationName];
-  if (!coords || !geojson) return null;
-
-  const point = turf.point(coords);
-  const snapped = turf.nearestPointOnLine(geojson, point, {units: 'kilometers'});
-  return snapped.properties.location; // 始点からの距離(km)
-}
-
-// 全路線を時刻に応じて更新
-function updateAllLines(currentMinutes) {
-  if (!layersInitialized) return;
-
-  for (const [lineId, data] of Object.entries(lineData)) {
-    if (!data.geojson) continue;
-    updateSingleLine(lineId, currentMinutes);
-  }
-
-  // 現在選択中の路線があれば終電リストも更新
-  if (currentLineId) {
-    updateTrainList(currentMinutes, currentLineId);
-  }
-}
-
-// 単一路線を時刻に応じて更新
-// 路線スライス計算のキャッシュ
-const lineSliceCache = {};
-
-function updateSingleLine(lineId, currentMinutes) {
-  const data = lineData[lineId];
-  if (!data || !data.geojson) return;
-
-  // キャッシュキー
-  const cacheKey = `${lineId}-${currentMinutes}`;
-
-  // キャッシュがあれば使用
-  if (lineSliceCache[cacheKey] !== undefined) {
-    updateLineActive(lineId, lineSliceCache[cacheKey]);
-    return;
-  }
-
-  const geojson = data.geojson;
-  const trains = data.trains || [];
-
-  // 終電データがない場合は全線表示
-  if (trains.length === 0) {
-    lineSliceCache[cacheKey] = geojson;
-    updateLineActive(lineId, geojson);
-    return;
-  }
-
-  // 路線全体の長さを取得
-  const totalLength = turf.length(geojson, {units: 'kilometers'});
-
-  // まだ発車していない終電の中で、最も遠くまで行くものを探す
-  let furthestLocation = totalLength;
-  let furthestDest = null;
-
-  for (const train of trains) {
-    const depMin = timeToMinutes(train.dep);
-    if (currentMinutes < depMin) {
-      let location = getStationLocation(train.dest, geojson);
-      // 直通先など、座標が見つからない場合は路線の始点（=全区間カバー）として扱う
-      if (location === null) {
-        location = 0;
-      }
-      if (location < furthestLocation) {
-        furthestLocation = location;
-        furthestDest = train.dest;
-      }
-    }
-  }
-
-  // 表示する路線を決定
-  let result;
-  if (furthestDest === null) {
-    result = emptyGeoJSON;
-  } else if (furthestLocation <= totalLength * 0.05) {
-    result = geojson;
-  } else {
-    try {
-      result = turf.lineSliceAlong(geojson, furthestLocation, totalLength, {units: 'kilometers'});
-    } catch (e) {
-      console.error(`Slice error for ${lineId}:`, e);
-      result = geojson;
-    }
-  }
-
-  // キャッシュに保存
-  lineSliceCache[cacheKey] = result;
-  updateLineActive(lineId, result);
-}
-
-// 終電リストUIを更新
-function updateTrainList(currentMinutes, lineId) {
-  const listEl = document.getElementById('train-list');
-  listEl.innerHTML = '';
-
-  const data = lineData[lineId];
-  if (!data || !data.trains) return;
-
-  // 発車時刻順にソート（早い順）
-  const sortedTrains = [...data.trains].sort((a, b) => {
-    return timeToMinutes(a.dep) - timeToMinutes(b.dep);
+map.touchZoomRotate.disableRotation();
+map.keyboard.disableRotation();
+map.addControl(new maplibregl.AttributionControl({ compact: false }), 'bottom-left');
+
+const LINE_LAYOUT = { 'line-cap': 'round', 'line-join': 'round' };
+const levelIs = (level, value, otherwise) =>
+  ['case', ['==', ['coalesce', ['feature-state', 'level'], 0], level], value, otherwise];
+// 並走する路線を、拡大するほど離して並べる
+const OFFSET = ['interpolate', ['linear'], ['zoom'],
+  8, ['*', ['get', 'slot'], 1.2], 11, ['*', ['get', 'slot'], 3], 15, ['*', ['get', 'slot'], 7]];
+const widthByZoom = (a, b, c) => ['interpolate', ['linear'], ['zoom'], 8, a, 11, b, 15, c];
+
+const collection = features => ({ type: 'FeatureCollection', features });
+const feature = (type, coordinates, properties, id) =>
+  ({ type: 'Feature', id, properties, geometry: { type, coordinates } });
+
+function addOverlay() {
+  map.addSource('segments', {
+    type: 'geojson',
+    data: collection(segments.map(s =>
+      feature('LineString', s.coords, { color: s.route.line.color, slot: s.route.slot, route: routes.indexOf(s.route) }, s.id)))
+  });
+  map.addSource('stations', {
+    type: 'geojson',
+    data: collection(stations.map(s => feature('Point', s.coord, { name: s.name }, s.index)))
+  });
+  map.addSource('terminals', {
+    type: 'geojson',
+    data: collection(terminals.map(t => feature('Point', t.coord, { name: t.name }, t.id)))
+  });
+  map.addSource('moving', { type: 'geojson', data: collection([]), tolerance: 0 });
+  map.addSource('arrivals', { type: 'geojson', data: collection([]) });
+
+  const segmentLayer = (id, paint) => map.addLayer({
+    id, type: 'line', source: 'segments', layout: LINE_LAYOUT,
+    paint: { 'line-color': ['get', 'color'], 'line-offset': OFFSET, ...paint }
+  });
+  // もう乗れない区間
+  segmentLayer('segment-dim', {
+    'line-width': widthByZoom(1, 1.6, 4),
+    'line-opacity': levelIs(LEVEL.RUNNING, 0.4, levelIs(LEVEL.DONE, 0.13, levelIs(LEVEL.HIDDEN, 0.05, 0)))
+  });
+  // まだ乗れる区間
+  segmentLayer('segment-glow', {
+    'line-width': widthByZoom(5, 9, 18), 'line-blur': widthByZoom(4, 7, 14),
+    'line-opacity': levelIs(LEVEL.AVAILABLE, 0.3, 0)
+  });
+  segmentLayer('segment', {
+    'line-width': widthByZoom(1.8, 3, 7),
+    'line-opacity': levelIs(LEVEL.AVAILABLE, 1, 0)
   });
 
-  for (const train of sortedTrains) {
-    const depMin = timeToMinutes(train.dep);
-    const isEnded = currentMinutes >= depMin;
+  map.addLayer({
+    id: 'arrival', type: 'circle', source: 'arrivals',
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['get', 'age'], 0, 3, 1, 26],
+      'circle-color': ['get', 'color'],
+      'circle-opacity': ['interpolate', ['linear'], ['get', 'age'], 0, 0.5, 1, 0],
+      'circle-stroke-color': ['get', 'color'],
+      'circle-stroke-width': 1.5,
+      'circle-stroke-opacity': ['interpolate', ['linear'], ['get', 'age'], 0, 1, 1, 0]
+    }
+  });
 
-    const div = document.createElement('div');
-    div.className = 'train-item';
-    if (isEnded) div.className += ' ended';
-    div.innerHTML = `<span class="dest">${train.dest}<span class="suffix">行き</span></span><span class="time">${train.dep}<span class="suffix">発</span></span>`;
-    listEl.appendChild(div);
+  // 走行中の列車。線と同じだけずらせるよう、点も短い線で描く
+  const movingLayer = (id, filter, paint) => map.addLayer({
+    id, filter, type: 'line', source: 'moving', layout: LINE_LAYOUT, paint: { 'line-offset': OFFSET, ...paint }
+  });
+  movingLayer('train-tail', ['==', ['get', 'part'], 'tail'], {
+    'line-color': ['get', 'color'], 'line-width': widthByZoom(2.4, 4, 8), 'line-opacity': ['get', 'opacity']
+  });
+  movingLayer('train-glow', ['==', ['get', 'part'], 'head'], {
+    'line-color': ['get', 'color'], 'line-width': widthByZoom(13, 20, 30), 'line-blur': widthByZoom(9, 14, 20)
+  });
+  movingLayer('train', ['==', ['get', 'part'], 'head'], {
+    'line-color': '#fff', 'line-width': widthByZoom(4.5, 6.5, 11)
+  });
+
+  map.addLayer({
+    id: 'station', type: 'circle', source: 'stations',
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 2.5, 11, 5, 15, 9],
+      'circle-color': levelIs(LEVEL.AVAILABLE, '#fff', '#55555f'),
+      'circle-stroke-color': COLORS.land,
+      'circle-stroke-width': 1.5,
+      'circle-opacity': levelIs(LEVEL.HIDDEN, 0.35, 1)
+    }
+  });
+  const label = (id, source, extra, paint) => map.addLayer({
+    id, source, type: 'symbol', ...extra,
+    layout: {
+      'text-field': ['get', 'name'], 'text-font': FONT, 'text-variable-anchor': ['top', 'bottom', 'left', 'right'],
+      'text-radial-offset': 0.7, ...extra.layout
+    },
+    paint: { 'text-halo-color': COLORS.land, 'text-halo-width': 1.8, ...paint }
+  });
+  label('terminal-label', 'terminals', { layout: { 'text-size': 11 } }, {
+    'text-color': '#c9c9d4',
+    'text-opacity': levelIs(LEVEL.AVAILABLE, 1, levelIs(LEVEL.RUNNING, 0.65, 0))
+  });
+  label('station-label', 'stations', { minzoom: 10, layout: { 'text-size': 13 } }, {
+    'text-color': '#fff',
+    'text-opacity': levelIs(LEVEL.AVAILABLE, 1, levelIs(LEVEL.HIDDEN, 0.25, 0.5))
+  });
+}
+
+// ---------------------------------------------------------------- 描画
+
+let now = TIME_MIN;
+let selected = null;   // 選んでいる駅
+let ready = false;
+
+const isShown = train => (selected ? train.station === selected : !train.joined);
+
+function levelOf(list) {
+  const shown = selected ? list.filter(t => t.station === selected) : list;
+  if (!shown.length) return LEVEL.HIDDEN;
+  if (shown.some(t => now < t.dep)) return LEVEL.AVAILABLE;
+  if (shown.some(t => now < t.arr)) return LEVEL.RUNNING;
+  return LEVEL.DONE;
+}
+
+const drawnLevels = new Map();
+function setLevel(source, id, level) {
+  const key = `${source}/${id}`;
+  if (drawnLevels.get(key) === level) return;
+  drawnLevels.set(key, level);
+  map.setFeatureState({ source, id }, { level });
+}
+
+function drawMap() {
+  if (!ready) return;
+  for (const s of segments) setLevel('segments', s.id, levelOf(s.trains));
+  for (const s of stations) setLevel('stations', s.index, levelOf(s.trains));
+  for (const t of terminals) setLevel('terminals', t.id, levelOf(t.trains));
+
+  const moving = [];
+  const arrivals = [];
+  for (const t of trains) {
+    if (!isShown(t) || now < t.dep) continue;
+    const { color } = t.route.line;
+    if (now >= t.arr) {
+      const age = (now - t.arr) / ARRIVAL_MINUTES;
+      if (age < 1) arrivals.push(feature('Point', t.path.point(t.km), { color, age }));
+      continue;
+    }
+    const { slot } = t.route;
+    const head = positionAt(t, now);
+    const marks = [3, 2, 1, 0].map(n => positionAt(t, now - TAIL_MINUTES * n / 3));
+    for (let i = 0; i < 3; i++) {
+      if (marks[i + 1] > marks[i]) {
+        moving.push(feature('LineString', t.path.slice(marks[i], marks[i + 1]), { part: 'tail', color, slot, opacity: [0.25, 0.55, 0.95][i] }));
+      }
+    }
+    const from = Math.min(head, t.km - HEAD_KM);
+    moving.push(feature('LineString', t.path.slice(Math.max(0, from), from + HEAD_KM), { part: 'head', color, slot }));
+  }
+  map.getSource('moving').setData(collection(moving));
+  map.getSource('arrivals').setData(collection(arrivals));
+}
+
+function drawStatus() {
+  $('clock').textContent = toClock(now);
+  $('time-slider').value = now;
+  $('time-slider').setAttribute('aria-valuetext', toClock(now));
+  const shown = trains.filter(isShown);
+  const waiting = shown.filter(t => now < t.dep).length;
+  const running = shown.filter(t => now >= t.dep && now < t.arr).length;
+  $('status').textContent = waiting || running
+    ? `これから発車 ${waiting}本 ・ 走行中 ${running}本`
+    : 'すべての終電が到着しました';
+}
+
+function setTime(minutes) {
+  const minuteChanged = Math.floor(minutes) !== Math.floor(now);
+  now = Math.max(TIME_MIN, Math.min(TIME_MAX, minutes));
+  drawMap();
+  drawStatus();
+  if (minuteChanged) updatePanelStates();
+}
+
+// ---------------------------------------------------------------- 情報パネル
+
+let panelRows = [];   // { row, train }
+
+function trainState(train) {
+  if (now < train.dep) return ['', `あと${Math.ceil(train.dep - now)}分`];
+  if (now < train.arr) return ['running', '走行中'];
+  return ['ended', '終了'];
+}
+
+function updatePanelStates() {
+  for (const { row, train } of panelRows) {
+    const [className, text] = trainState(train);
+    row.className = `train-item ${className}`;
+    row.querySelector('.state').textContent = text;
   }
 }
 
-// 時刻表示を更新
-function updateClock(minutes) {
-  document.getElementById('clock').textContent = minutesToTime(minutes);
+function element(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text) el.textContent = text;
+  return el;
 }
 
-// デバウンス関数
-function debounce(func, wait) {
-  let timeout;
-  return function(...args) {
-    clearTimeout(timeout);
-    timeout = setTimeout(() => func.apply(this, args), wait);
-  };
-}
-
-// スライダーイベント
-const slider = document.getElementById('time-slider');
-const debouncedUpdateLines = debounce((minutes) => {
-  updateAllLines(minutes);
-}, 50);
-
-slider.addEventListener('input', () => {
-  const minutes = parseInt(slider.value);
-  updateClock(minutes);
-  debouncedUpdateLines(minutes);
-});
-
-// 初期化
-map.on('load', () => {
-  // data.jsから路線データを取得
-  initLineData();
-
-  // 全路線のGeoJSONを読み込み
-  loadAllGeoJSON();
-
-  // レイヤーを初期化
-  initializeLayers();
-
-  // 初期表示
-  updateClock(1380);
-  updateAllLines(1380);
-
-  // 全路線が見えるようにフィット
-  const allCoords = [];
-  for (const data of Object.values(lineData)) {
-    if (data.geojson && data.geojson.geometry && data.geojson.geometry.coordinates) {
-      allCoords.push(...data.geojson.geometry.coordinates);
+function showPanel(title, list, withStation) {
+  $('panel-title').textContent = title;
+  const body = $('train-list');
+  body.replaceChildren();
+  panelRows = [];
+  for (const route of list) {
+    const heading = element('h4');
+    heading.style.borderColor = route.line.color;
+    const icon = element('img', 'line-icon');
+    icon.src = route.line.icon_file;
+    icon.alt = '';
+    heading.append(icon, withStation ? `${route.station.name}から` : route.line.name);
+    body.append(heading);
+    for (const train of [...route.trains].sort((a, b) => a.dep - b.dep)) {
+      const row = element('div');
+      row.append(
+        element('span', 'time', toClock(train.dep)),
+        element('span', 'dest', train.dest),
+        element('span', 'arrive', `${toClock(train.arr)}着`),
+        element('span', 'state'));
+      body.append(row);
+      panelRows.push({ row, train });
     }
   }
-  if (allCoords.length > 0) {
-    const allPoints = turf.featureCollection(allCoords.map(c => turf.point(c)));
-    const bounds = turf.bbox(allPoints);
-    map.fitBounds(bounds, { padding: 80 });
+  updatePanelStates();
+  body.scrollTop = 0;
+  $('train-info').classList.remove('hidden');
+}
+
+function closePanel() {
+  $('train-info').classList.add('hidden');
+  panelRows = [];
+  if (selected) selectStation(null);
+}
+
+// ---------------------------------------------------------------- 駅の選択
+
+function selectStation(station) {
+  selected = station;
+  $('station-select').value = station ? station.id : '';
+  if (station) {
+    showPanel(`${station.name}の終電`, station.routes, false);
+  } else {
+    $('train-info').classList.add('hidden');
+    panelRows = [];
   }
+  setTime(now);
+  fitTo(station && station.trains);
+}
+
+// 最初に見せる範囲。宇都宮・高崎・大月まで入れると都心が小さくなりすぎるため、郊外の手前までにする
+const HOME_BOUNDS = [[139.28, 35.33], [140.18, 36.0]];
+
+function fitTo(list, animate = true) {
+  let bounds = HOME_BOUNDS;
+  if (list) {
+    bounds = new maplibregl.LngLatBounds();
+    for (const { path } of list) {
+      for (const c of path.coords) bounds.extend(c);
+    }
+  }
+  const narrow = window.innerWidth <= 600;
+  const panel = $('train-info');
+  const panelOpen = !panel.classList.contains('hidden');
+  map.fitBounds(bounds, {
+    padding: {
+      top: narrow ? 100 : 120,
+      bottom: $('ui-container').offsetHeight + 30 + (narrow && panelOpen ? panel.offsetHeight + 10 : 0),
+      left: !narrow && panelOpen ? panel.offsetWidth + 60 : narrow && !list ? 10 : 30,
+      right: !narrow ? 80 : list ? 70 : 10
+    },
+    maxZoom: 13,
+    duration: animate ? 900 : 0
+  });
+}
+
+function nearestStation(point, radius) {
+  let best = null, distance = radius;
+  for (const s of stations) {
+    const p = map.project(s.coord);
+    const d = Math.hypot(p.x - point.x, p.y - point.y);
+    if (d < distance) [best, distance] = [s, d];
+  }
+  return best;
+}
+
+function routesNear(point) {
+  const box = [[point.x - 5, point.y - 5], [point.x + 5, point.y + 5]];
+  const hits = map.queryRenderedFeatures(box, { layers: ['segment', 'segment-dim'] })
+    .map(f => routes[f.properties.route])
+    .filter(r => !selected || r.station === selected);
+  return [...new Set(hits)].filter(r => r.line.name === hits[0].line.name);
+}
+
+function onMapClick(event) {
+  const station = nearestStation(event.point, 20);
+  if (station) {
+    selectStation(station === selected ? null : station);
+    return;
+  }
+  const near = routesNear(event.point);
+  if (near.length && !selected) {
+    showPanel(near[0].line.name, near, true);
+  } else if (!near.length) {
+    closePanel();
+  }
+}
+
+// ---------------------------------------------------------------- 再生
+
+let playing = false;
+let lastFrame = 0;
+
+function setPlaying(value) {
+  playing = value;
+  const button = $('play-btn');
+  button.classList.toggle('playing', playing);
+  button.setAttribute('aria-label', playing ? '一時停止' : '再生');
+  button.querySelector('.play-icon').style.display = playing ? 'none' : 'block';
+  button.querySelector('.pause-icon').style.display = playing ? 'block' : 'none';
+  if (playing) {
+    if (now >= TIME_MAX) setTime(TIME_MIN);
+    lastFrame = performance.now();
+    requestAnimationFrame(step);
+  }
+}
+
+function step(time) {
+  if (!playing) return;
+  const elapsed = time - lastFrame;
+  if (elapsed >= 30) {   // 毎秒30回ほどに抑える
+    lastFrame = time;
+    // 別のタブを見ていた間は進めない
+    setTime(now + Math.min(elapsed, 200) / 1000 * MINUTES_PER_SECOND);
+    if (now >= TIME_MAX) {
+      setPlaying(false);
+      return;
+    }
+  }
+  requestAnimationFrame(step);
+}
+
+// ---------------------------------------------------------------- 画面の部品
+
+function setModal(visible) {
+  $('modal-overlay').classList.toggle('visible', visible);
+}
+
+function setupControls() {
+  const slider = $('time-slider');
+  slider.min = TIME_MIN;
+  slider.max = TIME_MAX;
+  slider.step = 'any';
+  slider.addEventListener('input', () => setTime(Number(slider.value)));
+  // step="any" では矢印キーの動きがブラウザ任せになるため、1分ずつにそろえる
+  slider.addEventListener('keydown', event => {
+    const move = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[event.key];
+    if (!move) return;
+    event.preventDefault();
+    setTime(Math.floor(now) + move);
+  });
+
+  const select = $('station-select');
+  for (const s of stations) select.append(new Option(`${s.name}から`, s.id));
+  select.addEventListener('change', () => selectStation(stations.find(s => s.id === select.value) || null));
+
+  $('play-btn').addEventListener('click', () => setPlaying(!playing));
+  $('zoom-in').addEventListener('click', () => map.zoomIn());
+  $('zoom-out').addEventListener('click', () => map.zoomOut());
+  $('panel-close').addEventListener('click', closePanel);
+  $('info-btn').addEventListener('click', () => setModal(true));
+  $('modal-close').addEventListener('click', () => setModal(false));
+  $('modal-overlay').addEventListener('click', event => {
+    if (event.target === $('modal-overlay')) setModal(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') setModal(false);
+  });
+}
+
+buildModel();
+setupControls();
+drawStatus();
+fitTo(null, false);
+
+map.on('load', () => {
+  addOverlay();
+  ready = true;
+  setTime(now);
+  map.on('click', onMapClick);
+  map.on('mousemove', event => {
+    map.getCanvas().style.cursor = nearestStation(event.point, 20) || routesNear(event.point).length ? 'pointer' : '';
+  });
 });

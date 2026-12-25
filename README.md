@@ -10,7 +10,7 @@ public/            公開されるファイル（ビルド不要）
   index.html       花火モード・路線図モード（js/index.js, css/index.css）
   map.html         地図モード（js/map.js, css/map.css）
   data.js          終電データ（平日ダイヤ、両モード共通）
-  geojson/         地図モードの路線形状
+  routes.js        地図モードの経路（scripts/build_routes.py が作成）
   icons/           路線アイコン
 scripts/           データ更新用スクリプト
 ```
@@ -55,6 +55,19 @@ python3 scripts/update_timetable.py --odpt path/to/json
 
 京王・東急・西武・東武・相鉄の時刻は「公共交通オープンデータチャレンジ2026」の限定ライセンスのデータで確認したものです。
 **利用できるのは2027年3月12日まで**なので、それまでに各社の公式時刻表で確認し直してください。元のJSONの再配布は禁止です。
+
+## 地図モードの経路
+
+`public/data.js` に駅・路線・行き先を足したら、経路も作り直します。
+[国土数値情報「鉄道データ」](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2025.html)（CC BY 4.0）をダウンロードして展開し、GeoJSONのあるフォルダを渡します。
+新しい路線は、スクリプトの `LINES` に使う線路を書き足してください。
+
+```bash
+python3 scripts/build_routes.py path/to/N02-25_GML/UTF-8
+```
+
+- 背景地図は [OpenFreeMap](https://openfreemap.org/)（キー不要、出典表示が必須）。
+- 列車の位置は、発車・到着時刻から一定の速さで計算した目安。同じ列車が複数の駅に載っている場合は1つにまとめ、途中駅の発車時刻で補正する。
 
 ## 公開
 
