@@ -5,9 +5,9 @@ const TIME_MIN = 23 * 60;
 const TIME_MAX = 25 * 60 + 30;
 const MINUTES_PER_SECOND = 20;  // 再生の速さ。山手線モードと同じ
 const TAIL_MINUTES = 3;         // 光の尾の長さ（分）
-const GLOW_MINUTES = 4;          // 終点に着いてから、駅の光が広がって消えるまで
+const GLOW_MINUTES = 4;          // 終点に着いてから、列車が光って消えるまで
+const GLOW_RADIUS = [14, 27, 48]; // その光の広がり（px。縮尺ごと）
 const GLOW_MINUTES_LIVE = 0.025; // 同じく LIVE のとき（1.5秒）
-const GLOW_TRAIN = new URLSearchParams(location.search).get('glow') === 'train';   // 比較用（公開前に外す）
 const SHADOW = [[3, 0.15], [2, 0.2], [1, 0.25]];   // 列車の影（広がりpx、濃さ）
 const TAIL_STEPS = 12;
 const FADE_MINUTES = 2;         // 到着した列車が薄れて消えるまでの時間（分）
@@ -526,23 +526,21 @@ function drawTrains() {
     pen.fill();
   }
 
-  // 列車が着いた駅の光（glow.js）
-  const glowSize = sizeAt(zoom, [30, 66, 120]);
+  // 終点に着いた列車は、まわりをほのかに照らして（glow.js）、明るくなってから消える
+  const glowSize = sizeAt(zoom, GLOW_RADIUS);
   const glowMinutes = live ? GLOW_MINUTES_LIVE : GLOW_MINUTES;
   for (const t of trains) {
     const since = (now - t.arr) / glowMinutes;
     if (!isShown(t) || since < 0 || since >= 1) continue;
-    Glow.draw(pen, ...place(t.path, t.km, t.route.slot), glowSize, t.route.line.color, since, GLOW_TRAIN);
-    if (GLOW_TRAIN) {
-      // 列車の丸も明るく光らせ、光と一緒に消す
-      const at = place(t.path, t.km, t.route.slot);
-      for (const [color, light] of [[t.route.line.color, (1 - since) ** 0.7], ['#fff', 0.75 * (1 - since) ** 1.5]]) {
-        pen.globalAlpha = light;
-        pen.fillStyle = color;
-        pen.beginPath();
-        pen.arc(...at, dot, 0, Math.PI * 2);
-        pen.fill();
-      }
+    const { color } = t.route.line;
+    const at = place(t.path, t.km, t.route.slot);
+    Glow.draw(pen, ...at, glowSize, color, since);
+    for (const [fill, light] of [[color, (1 - since) ** 0.7], ['#fff', 0.75 * (1 - since) ** 1.5]]) {
+      pen.globalAlpha = light;
+      pen.fillStyle = fill;
+      pen.beginPath();
+      pen.arc(...at, dot, 0, Math.PI * 2);
+      pen.fill();
     }
   }
   pen.globalAlpha = 1;
@@ -868,7 +866,7 @@ Promise.all([new Promise(resolve => map.once('load', resolve)), labelMapLoaded])
   addLabels(labelMap, true);
   followMap();
   ready = true;
-  Glow.prepare(routes.map(r => r.line.color), GLOW_TRAIN);
+  Glow.prepare(routes.map(r => r.line.color));
   resizeTrainCanvas();
   refresh();
   drawTrains();
