@@ -6,6 +6,8 @@ const TIME_MAX = 25 * 60 + 30;
 const MINUTES_PER_SECOND = 4;   // 再生の速さ
 const TAIL_MINUTES = 3;         // 光の尾の長さ（分）
 const TAIL_STEPS = 12;
+const WAIT_MINUTES = 5;         // 発車の何分前から駅に表示するか
+const WAIT_PIXELS = 14;         // 待っている列車を駅から離す距離。路線ごとに向きが違うので重ならない
 const FADE_MINUTES = 2;         // 到着した列車が薄れて消えるまでの時間（分）
 
 const LEVEL = {
@@ -412,22 +414,28 @@ const trainCanvas = document.createElement('canvas');
 trainCanvas.id = 'trains';
 map.getCanvasContainer().append(trainCanvas);
 const pen = trainCanvas.getContext('2d');
-const glows = new Map();
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-function glowOf(color) {
-  if (!glows.has(color)) {
-    const image = document.createElement('canvas');
-    image.width = image.height = 64;
-    const g = image.getContext('2d');
-    const gradient = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gradient.addColorStop(0, color);
-    gradient.addColorStop(0.35, `${color}99`);
-    gradient.addColorStop(1, `${color}00`);
-    g.fillStyle = gradient;
-    g.fillRect(0, 0, 64, 64);
-    glows.set(color, image);
-  }
-  return glows.get(color);
+// 列車のまわりの白い光
+const glowImage = document.createElement('canvas');
+glowImage.width = glowImage.height = 64;
+{
+  const g = glowImage.getContext('2d');
+  const gradient = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  gradient.addColorStop(0.34, 'rgba(255, 255, 255, 0.95)');   // 点のすぐ外側に白い縁を作る
+  gradient.addColorStop(0.42, 'rgba(255, 255, 255, 0.4)');
+  gradient.addColorStop(0.68, 'rgba(255, 255, 255, 0.12)');
+  gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  g.fillStyle = gradient;
+  g.fillRect(0, 0, 64, 64);
+}
+
+// 発車を待つ列車の明るさ。時刻が動いている間だけ、ゆっくり点滅する
+function waitingLight() {
+  if (calm.matches || !(playing || live)) return 1;
+  const period = live ? 1400 : 420;
+  return 0.6 + 0.4 * Math.cos(performance.now() / period * Math.PI * 2);
 }
 
 function resizeTrainCanvas() {
@@ -448,7 +456,7 @@ function drawTrains() {
   const kmPerPixel = 40075 * Math.cos(map.getCenter().lat * Math.PI / 180) / scale;
   const gap = sizeAt(zoom, SLOT_GAP);
   const tailWidth = sizeAt(zoom, [2.4, 4, 8]);
-  const dot = sizeAt(zoom, [2.4, 3.4, 5.5]);
+  const dot = sizeAt(zoom, [2.8, 3.8, 6]);
   const glow = sizeAt(zoom, [10, 15, 22]);
 
   // 線路上の位置を画面の位置にする。前後の向きから、並走する路線のずれも加える
@@ -473,20 +481,28 @@ function drawTrains() {
   pen.clearRect(0, 0, width, height);
   pen.lineCap = 'butt';   // 丸くすると、つなぎ目が重なって数珠のように見える
   const heads = [];
+  const light = waitingLight();
   for (const t of trains) {
-    if (!isShown(t) || now < t.dep || now >= t.arr + FADE_MINUTES) continue;
+    if (!isShown(t) || now < t.dep - WAIT_MINUTES || now >= t.arr + FADE_MINUTES) continue;
     const { color } = t.route.line;
     const { slot } = t.route;
-    const [x, y] = place(t.path, positionAt(t, now), slot);
+    const wait = Math.min(WAIT_PIXELS * kmPerPixel, t.km / 2);
+    const at = minutes => Math.max(wait, positionAt(t, minutes));   // 発車しても、待っていた所を過ぎるまでは動かさない
+    const [x, y] = place(t.path, at(now), slot);
     if (x < -300 || y < -300 || x > width + 300 || y > height + 300) continue;
 
+    if (now < t.dep) {
+      heads.push([x, y, color, light]);
+      continue;
+    }
+
     const fade = Math.min(1, 1 - (now - t.arr) / FADE_MINUTES);
-    pen.strokeStyle = color;
+    pen.strokeStyle = '#fff';
     pen.lineWidth = tailWidth;
-    let from = place(t.path, positionAt(t, now - TAIL_MINUTES), slot);
+    let from = place(t.path, at(now - TAIL_MINUTES), slot);
     for (let i = 1; i <= TAIL_STEPS; i++) {
-      const to = i === TAIL_STEPS ? [x, y] : place(t.path, positionAt(t, now - TAIL_MINUTES * (1 - i / TAIL_STEPS)), slot);
-      pen.globalAlpha = fade * (i / TAIL_STEPS) ** 1.5;
+      const to = i === TAIL_STEPS ? [x, y] : place(t.path, at(now - TAIL_MINUTES * (1 - i / TAIL_STEPS)), slot);
+      pen.globalAlpha = fade * 0.85 * (i / TAIL_STEPS) ** 2;
       pen.beginPath();
       pen.moveTo(...from);
       pen.lineTo(...to);
@@ -495,13 +511,13 @@ function drawTrains() {
     }
     heads.push([x, y, color, fade]);
   }
-  for (const [x, y, color, fade] of heads) {
-    pen.globalAlpha = fade;
-    pen.drawImage(glowOf(color), x - glow, y - glow, glow * 2, glow * 2);
+  for (const [x, y, , alpha] of heads) {
+    pen.globalAlpha = alpha;
+    pen.drawImage(glowImage, x - glow, y - glow, glow * 2, glow * 2);
   }
-  pen.fillStyle = '#fff';
-  for (const [x, y, , fade] of heads) {
-    pen.globalAlpha = fade;
+  for (const [x, y, color, alpha] of heads) {
+    pen.globalAlpha = alpha;
+    pen.fillStyle = color;
     pen.beginPath();
     pen.arc(x, y, dot, 0, Math.PI * 2);
     pen.fill();
@@ -680,16 +696,19 @@ let lastFrame = 0;
 let frameRequested = false;
 
 function animate() {
-  if (frameRequested || !playing) return;
+  if (frameRequested || !(playing || live)) return;
   frameRequested = true;
   requestAnimationFrame(time => {
     frameRequested = false;
     // 別のタブを見ていた間は進めない
     const elapsed = Math.max(0, Math.min(time - lastFrame, 200));
     lastFrame = time;
-    if (!playing) return;
-    setTime(now + elapsed / 1000 * MINUTES_PER_SECOND);
-    if (now >= TIME_MAX) setPlaying(false);
+    if (playing) {
+      setTime(now + elapsed / 1000 * MINUTES_PER_SECOND);
+      if (now >= TIME_MAX) setPlaying(false);
+    } else {
+      drawTrains();
+    }
     animate();
   });
 }
@@ -706,6 +725,8 @@ function setPlaying(value) {
     if (now >= TIME_MAX) setTime(TIME_MIN);
     lastFrame = performance.now();
     animate();
+  } else {
+    drawTrains();
   }
 }
 
@@ -750,7 +771,9 @@ function setLive(value) {
   if (live) {
     liveTimer = setInterval(syncLive, 200);
     syncLive();
+    animate();
   } else {
+    drawTrains();
     drawStatus();
   }
 }
