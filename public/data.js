@@ -893,10 +893,12 @@ const LOADED_DATA = {
           "geojson_file": "./geojson/seibu-shinjuku.geojson",
           "trains": [
             { "dest": "上石神井",  "dep": "24:20", "arr": "24:41", "km": 12.8 },
+            { "dest": "新所沢",  "dep": "24:18", "arr": "24:58", "km": 31.7 },
             { "dest": "本川越",  "dep": "23:46", "arr": "24:49", "km": 47.5 }
           ],
           "holiday": [
             { "dest": "上石神井",  "dep": "24:20", "arr": "24:41", "km": 12.8 },
+            { "dest": "新所沢",  "dep": "24:18", "arr": "24:58", "km": 31.7 },
             { "dest": "本川越",  "dep": "23:35", "arr": "24:32", "km": 47.5 }
           ]
         },

@@ -136,7 +136,8 @@ ODPT_LINES = {
     ("ikebukuro", "西武池袋線"): ("Station-Seibu.Ikebukuro", "Ikebukuro", {
         "保谷": "Seibu.Ikebukuro.Hoya", "小手指": "Seibu.Ikebukuro.Kotesashi"}),
     ("takadanobaba", "西武新宿線"): ("Station-Seibu.Shinjuku", "Takadanobaba", {
-        "上石神井": "Seibu.Shinjuku.KamiShakujii", "本川越": "Seibu.Shinjuku.HonKawagoe"}),
+        "上石神井": "Seibu.Shinjuku.KamiShakujii", "新所沢": "Seibu.Shinjuku.ShinTokorozawa",
+        "本川越": "Seibu.Shinjuku.HonKawagoe"}),
     ("kitasenju", "東武伊勢崎線"): ("Train-Tobu.TobuSkytree-Weekday", "KitaSenju", {
         "竹ノ塚": "Tobu.TobuSkytree.Takenotsuka", "北春日部": "Tobu.TobuSkytree.KitaKasukabe",
         "南栗橋": "Tobu.Nikko.MinamiKurihashi"}),
