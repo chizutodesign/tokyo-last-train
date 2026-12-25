@@ -3,7 +3,7 @@
 
 const TIME_MIN = 23 * 60;
 const TIME_MAX = 25 * 60 + 30;
-const MINUTES_PER_SECOND = 10;  // 再生の速さ
+const MINUTES_PER_SECOND = 20;  // 再生の速さ。山手線モードと同じ
 const TAIL_MINUTES = 3;         // 光の尾の長さ（分）
 const GLOW_MINUTES = 4;          // 終点に着いてから、駅の光が広がって消えるまで
 const GLOW_MINUTES_LIVE = 0.025; // 同じく LIVE のとき（1.5秒）
