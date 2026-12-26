@@ -391,6 +391,76 @@ function renderGalaxy() {
   });
 }
 
+// 画面に入れたい文字（中心の駅名と、終電の駅名・アイコン）を、駅からの位置を並べた点で表す。
+// 切り替えても位置が変わらないよう、平日と土休日の両方を入れる
+function labelPoints(station) {
+  const STEP = 9;
+  const points = [];
+  const half = station.name.length * 15 - LABEL_RADIUS;
+  for (const x of [-half, -half / 2, 0, half / 2, half]) points.push([x, -6], [x, 6]);
+  for (const line of station.lines) {
+    for (const trains of [line.trains, line.holiday || []]) {
+      trains.forEach((train, i) => {
+        const rad = toRad(trainAngle(line.angle, i, trains.length));
+        const end = (toMin(train.arr) - START_TIME_MIN) * PX_PER_MIN;
+        const last = end + labelLength(train.dest) - LABEL_RADIUS;
+        for (let r = last; r > end; r -= STEP) points.push([Math.cos(rad) * r, Math.sin(rad) * r]);
+      });
+    }
+  }
+  return points;
+}
+
+const LABEL_RADIUS = 9;   // 駅名の高さの半分
+
+// 駅ごとの画面の、最初の位置と縮尺
+function fitStation(station) {
+  const points = labelPoints(station);
+  const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+  const minX = Math.min(...xs) - LABEL_RADIUS, maxX = Math.max(...xs) + LABEL_RADIUS;
+  const minY = Math.min(...ys) - LABEL_RADIUS, maxY = Math.max(...ys) + LABEL_RADIUS;
+  const place = (scale, shiftX, shiftY) => ({
+    scale,
+    x: -(station.pos.x + (minX + maxX) / 2) * scale + shiftX,
+    y: -(station.pos.y + (minY + maxY) / 2) * scale + shiftY,
+  });
+  const { innerWidth: width, innerHeight: height } = window;
+  if (width > 768) return place(2.0, 0, 0);
+
+  // スマホでは、画面の端とボタンを避けて全部が見えるところを、大きい縮尺から順に探す
+  const MARGIN = 8;
+  const unit = Math.max(width, height) / 1800;   // SVGの1目盛りの、画面での大きさ
+  const box = id => document.getElementById(id).getBoundingClientRect();
+  const top = box('day-switch').bottom, bottom = box('ui-container').top;
+  const buttons = ['mode-nav', 'back-btn', 'zoom-controls', 'info-btn'].map(box);
+  const fits = Math.min(2.5,
+    (width - MARGIN * 2) / ((maxX - minX) * unit),
+    (bottom - top - MARGIN * 2) / ((maxY - minY) * unit));
+
+  let best = null;
+  for (let ratio = 1; ratio > 0.79; ratio -= 0.04) {
+    const scale = fits * ratio * unit;   // 駅からの位置を、画面の大きさに直す倍率
+    const radius = LABEL_RADIUS * scale;
+    const roomX = Math.max(0, (width - (maxX - minX) * scale) / 2 - MARGIN);
+    const roomY = Math.max(0, (bottom - top - (maxY - minY) * scale) / 2 - MARGIN);
+    for (let dx = -roomX; dx <= roomX; dx += 6) {
+      for (let dy = -roomY; dy <= roomY; dy += 6) {
+        const centerX = width / 2 + dx - (minX + maxX) / 2 * scale;
+        const centerY = (top + bottom) / 2 + dy - (minY + maxY) / 2 * scale;
+        let hidden = 0;
+        for (const [px, py] of points) {
+          const x = centerX + px * scale, y = centerY + py * scale;
+          if (buttons.some(b => x > b.left - radius && x < b.right + radius && y > b.top - radius && y < b.bottom + radius)) hidden++;
+        }
+        const cost = hidden * 1000 + Math.hypot(dx, dy);   // 隠れる文字が少なく、中央に近いところ
+        if (!best || cost < best.cost) best = { cost, hidden, ratio, dx, dy };
+      }
+    }
+    if (best.hidden === 0) break;
+  }
+  return place(fits * best.ratio, best.dx / unit, ((top + bottom) / 2 + best.dy - height / 2) / unit);
+}
+
 function focusStation(station, skipUrlUpdate) {
   if (currentMode === 'detail') return;
   currentMode = 'detail';
@@ -417,38 +487,10 @@ function focusStation(station, skipUrlUpdate) {
   renderTimeGrid(detailGrid);
   renderFireworks(station);
 
-  // 路線群のバウンディングボックスを計算してオフセットを決定
-  let offsetX = 0;
-  let offsetY = 0;
-  const lines = DayType.linesOf(station);
-  if (lines.length > 0) {
-    // 中心の駅名が入る大きさから始める
-    let minX = -45, maxX = 45, minY = -25, maxY = 25;
-    lines.forEach(lineData => {
-      lineData.trains.forEach(train => {
-        const arrMin = toMin(train.arr);
-        const endLen = (arrMin - START_TIME_MIN) * PX_PER_MIN + labelLength(train.dest);
-        const rad = (lineData.angle - 90) * (Math.PI / 180);
-        const x = Math.cos(rad) * endLen;
-        const y = Math.sin(rad) * endLen;
-        minX = Math.min(minX, x);
-        maxX = Math.max(maxX, x);
-        minY = Math.min(minY, y);
-        maxY = Math.max(maxY, y);
-      });
-    });
-    // 路線群の中心を計算（駅位置からのオフセット）
-    offsetX = (minX + maxX) / 2;
-    offsetY = (minY + maxY) / 2;
-  }
-
-  const scale = (window.innerWidth <= 768) ? 2.5 : 2.0;
-  // 駅位置 + 路線群オフセットを考慮した中央表示。上下の部品（タイトルとダイヤの切り替え、時計）は同じくらいの高さ
-  const targetX = -(station.pos.x + offsetX) * scale;
-  const targetY = -(station.pos.y + offsetY) * scale;
+  const view = fitStation(station);
   currentScale = 1; currentTranslateX = 0; currentTranslateY = 0;
   updateTransform();
-  worldGroup.style.transform = `translate(${targetX}px, ${targetY}px) scale(${scale})`;
+  worldGroup.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
   fireworksLayer.setAttribute("transform", `translate(${station.pos.x}, ${station.pos.y})`);
   updateTime();
 }
@@ -685,12 +727,17 @@ function createTrainGroup(lineData, train, angle, originName) {
   return g;
 }
 
+// 同じ路線の終電は、少しずつ角度をずらす
+function trainAngle(baseAngle, i, count) {
+  const TRAIN_SPREAD = 3;
+  return baseAngle + (i - (count - 1) / 2) * TRAIN_SPREAD;
+}
+
 // 1路線分の終電を、baseAngle を中心に少しずつ角度をずらして描画
 function renderLine(group, lineData, baseAngle, originName) {
-  const TRAIN_SPREAD = 3;
   lineData.trains.forEach((train, i) => {
-    const offset = (i - (lineData.trains.length - 1) / 2) * TRAIN_SPREAD;
-    group.appendChild(createTrainGroup(lineData, train, baseAngle + offset, originName));
+    const angle = trainAngle(baseAngle, i, lineData.trains.length);
+    group.appendChild(createTrainGroup(lineData, train, angle, originName));
   });
 }
 
