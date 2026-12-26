@@ -130,3 +130,19 @@
     transition: none;
   }
 }
+
+/* 白い印の中で、文字を上下の中央に置く（全画面共通）。
+   英字用のフォントが先頭にあると、行の高さがそちらで決まり、日本語が上にずれる。
+   行の上下の余りの計算は環境で違うので、使えるところでは余りを切り落とし、その分（1.2 - 0.733em）を余白で戻す */
+#mode-nav a,
+#day-switch button {
+  font-family: 'Noto Sans JP', sans-serif;
+}
+
+@supports (text-box: trim-both cap alphabetic) {
+  #mode-nav a,
+  #day-switch button {
+    text-box: trim-both cap alphabetic;
+    border-block: 0.2335em solid transparent;
+  }
+}
