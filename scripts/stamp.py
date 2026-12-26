@@ -1,4 +1,4 @@
-"""HTMLが読み込むJS・CSSのURLに、中身から作った版の番号（?v=…）を付ける。
+"""HTMLが読み込むJS・CSS・アイコンのURLに、中身から作った版の番号（?v=…）を付ける。
 
 maps.chizutodesign.com のルーターは、HTMLを5分、JSやCSSを1時間キャッシュする。
 番号がないと、更新の直後に新しいHTMLと古いJSが混ざることがある。
@@ -14,7 +14,7 @@ from pathlib import Path
 
 PUBLIC = Path(__file__).resolve().parent.parent / "public"
 # 自分のファイルだけが対象（https:// で始まるものは除く）
-ASSET = re.compile(r'(?<=")((?![a-z]+:)[\w./-]+\.(?:js|css))(?:\?v=\w+)?(?=")')
+ASSET = re.compile(r'(?<=")((?![a-z]+:)[\w./-]+\.(?:js|css|svg|png))(?:\?v=\w+)?(?=")')
 
 
 def stamp(match):

@@ -14,6 +14,7 @@ public/            公開されるファイル（ビルド不要）
   data.js          終電データ（全画面共通）。路線ごとに平日が trains、土休日が holiday
   routes.js        地図モードの経路（scripts/build_routes.py が作成）
   icons/           路線アイコン
+  favicon.svg      ファビコン（favicon.png と、ホーム画面用の apple-touch-icon.png も同じ絵柄）
 functions/         /station 以下のタイトルと共有用の情報、以前のURLからの転送（Cloudflare Pages Functions）
 lib/site.js        公開しているURL（functions/ で使う）
 scripts/           データ更新用スクリプト

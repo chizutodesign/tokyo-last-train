@@ -10,7 +10,7 @@ const { showModeNav } = (() => {
 
   const nav = document.getElementById('mode-nav');
   const links = [...nav.querySelectorAll('a')];
-  for (const link of links) link.href = link.href;   // 画面を切り替えてURLが変わっても、行き先が変わらないようにする
+  for (const link of [...links, ...document.querySelectorAll('link[rel$="icon"]')]) link.href = link.href;   // 画面を切り替えてURLが変わっても、行き先が変わらないようにする
   const pill = document.createElement('span');
   pill.className = 'pill';
   nav.prepend(pill);
