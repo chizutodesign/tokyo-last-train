@@ -1,7 +1,7 @@
 # 東京終電マップ
 
 終電を「時間」で可視化するインタラクティブマップ。
-https://tokyo-last-train-map.pages.dev/
+https://maps.chizutodesign.com/tokyo-last-train/
 
 ## 構成
 
@@ -14,7 +14,8 @@ public/            公開されるファイル（ビルド不要）
   data.js          終電データ（全画面共通）。路線ごとに平日が trains、土休日が holiday
   routes.js        地図モードの経路（scripts/build_routes.py が作成）
   icons/           路線アイコン
-functions/         /station 以下のタイトルと共有用の情報（Cloudflare Pages Functions）
+functions/         /station 以下のタイトルと共有用の情報、以前のURLからの転送（Cloudflare Pages Functions）
+lib/site.js        公開しているURL（functions/ で使う）
 scripts/           データ更新用スクリプト
 ```
 
@@ -30,6 +31,8 @@ scripts/           データ更新用スクリプト
 - `/station` 以下のファイルはなく、`functions/station/[[id]].js` が `index.html` を、駅ごとのタイトルに差し替えて返す。
 - `public/404.html` を置くと、Functions が使えないときに `/station` が開けなくなるので、置かないこと。
 - 別のサイトの下（`/tokyo-last-train/` など）にも置けるように、HTMLとデータの中のパスは `/` から始めず、JSでは `BASE`（`js/nav.js`）を付ける。
+- `maps.chizutodesign.com` への振り分けは [maps-router](https://github.com/chizutodesign/maps-router) が行う。配信元の `tokyo-last-train-map.pages.dev` を直接開くと、いまのURLへ転送する（`functions/_middleware.js`）。確認用URLは転送しない。
+- 画面を増やしたら `public/_routes.json` にも足す。
 - 以前の `/#map`（駅ごと）と `/#station/shinjuku` は、新しいURLに置き換わる。
 
 ## 手元で表示

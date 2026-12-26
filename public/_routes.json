@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "include": ["/", "/index.html", "/map", "/map.html", "/station", "/station/*"],
+  "exclude": []
+}

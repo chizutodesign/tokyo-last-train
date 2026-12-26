@@ -2,6 +2,8 @@
 // SNSの読み取りは js/index.js を動かさないので、HTMLを返す時点で入れておく。
 // 画面を開いたあとのタイトルは js/index.js の updateTitle() で変える（文言はそろえること）
 
+import { SITE_URL } from '../../lib/site.js';
+
 let stationNames;   // 駅のid → 駅名。data.js から一度だけ読む
 
 async function loadStationNames(env, url) {
@@ -46,7 +48,7 @@ export async function onRequestGet({ env, params, request }) {
     .on('meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]', setContent(description))
     .on('meta[property="og:type"]', {
       element: el => {
-        el.after(`<meta property="og:url" content="${url.origin}${name ? `/station/${id}` : '/station'}">`, { html: true });
+        el.after(`<meta property="og:url" content="${SITE_URL}${name ? `/station/${id}` : '/station'}">`, { html: true });
       }
     })
     .transform(page);
