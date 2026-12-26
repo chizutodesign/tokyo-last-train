@@ -46,11 +46,7 @@ export async function onRequestGet({ env, params, request }) {
     .on('title', { element: el => { el.setInnerContent(title); } })
     .on('meta[property="og:title"], meta[name="twitter:title"]', setContent(title))
     .on('meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]', setContent(description))
-    .on('meta[property="og:type"]', {
-      element: el => {
-        el.after(`<meta property="og:url" content="${SITE_URL}${name ? `/station/${id}` : '/station'}">`, { html: true });
-      }
-    })
+    .on('meta[property="og:url"]', setContent(`${SITE_URL}${name ? `/station/${id}` : '/station'}`))
     .transform(page);
   response.headers.delete('etag');   // 元のHTMLのものなので使えない
   return response;
