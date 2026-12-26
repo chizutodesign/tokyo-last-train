@@ -97,6 +97,13 @@ python3 scripts/build_routes.py path/to/N02-25_GML/UTF-8
 
 ## 公開
 
+`public/` のファイルを変えたら、コミットの前に版の番号（`?v=…`）を付け直します。
+付け忘れると、更新の直後に古いJSやCSSが使われることがあります（ルーターが最大1時間キャッシュするため）。
+
+```bash
+python3 scripts/stamp.py
+```
+
 Cloudflare Pages（`tokyo-last-train-map`）のGit接続で、本番ブランチへの push が自動で公開されます。
 
 - Build command: 空欄
