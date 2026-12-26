@@ -29,7 +29,18 @@ export async function onRequestGet({ env, params, request }) {
     : '駅を選んで、終電を「時間」で可視化。どの路線にいつまで乗れるかがひと目でわかります（平日・土休日ダイヤ）';
   const setContent = value => ({ element: el => { el.setAttribute('content', value); } });
 
+  // HTMLの中のパスは index.html の場所から見たものなので、/station/<駅> の深さの分だけ戻す
+  const up = '../'.repeat(url.pathname.split('/').length - 2);
+  const fixPath = name => ({
+    element: el => {
+      const path = el.getAttribute(name);
+      if (!/^([a-z]+:|\/|#)/.test(path)) el.setAttribute(name, up + path);
+    }
+  });
+
   const response = new HTMLRewriter()
+    .on('link[href], a[href]', fixPath('href'))
+    .on('script[src]', fixPath('src'))
     .on('title', { element: el => { el.setInnerContent(title); } })
     .on('meta[property="og:title"], meta[name="twitter:title"]', setContent(title))
     .on('meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]', setContent(description))

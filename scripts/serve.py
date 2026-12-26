@@ -2,6 +2,8 @@
 
 使い方: python3 scripts/serve.py [ポート番号]
 """
+import io
+import re
 import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -19,6 +21,20 @@ class Handler(SimpleHTTPRequestHandler):
             return str(file)
         page = file.with_suffix(".html")
         return str(page if page.exists() else PUBLIC / "index.html")
+
+    def send_head(self):
+        # /station/<駅> では、functions/station/[[id]].js と同じように、HTMLの中のパスを深さの分だけ戻す
+        path = self.path.split("?")[0]
+        if not path.startswith("/station/"):
+            return super().send_head()
+        up = "../" * (path.count("/") - 1)
+        html = (PUBLIC / "index.html").read_text(encoding="utf-8")
+        body = re.sub(r'(<(?:link|a|script)\b[^>]*?\b(?:href|src)=")(?![a-z]+:|/|#)', rf"\g<1>{up}", html).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        return io.BytesIO(body)
 
     def log_message(self, *args):
         pass

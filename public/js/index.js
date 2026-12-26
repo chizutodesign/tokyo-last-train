@@ -315,7 +315,7 @@ function zoomIn() { applyZoom(0.2); }
 function zoomOut() { applyZoom(-0.2); }
 
 function showTooltip(e, lineData, train) {
-  const iconHtml = lineData.icon_file ? `<img src="${lineData.icon_file}" class="tooltip-icon">` : '';
+  const iconHtml = lineData.icon_file ? `<img src="${BASE}${lineData.icon_file}" class="tooltip-icon">` : '';
   let html = `
     <div class="tooltip-header" style="border-color:${lineData.color}">
       ${iconHtml}
@@ -470,7 +470,7 @@ function focusStation(station, skipUrlUpdate) {
 
   // URL更新
   if (!skipUrlUpdate) {
-    updateUrl('/station/' + station.id);
+    updateUrl('station/' + station.id);
   }
 
   // 時刻をリセット
@@ -553,7 +553,7 @@ function resetToMap(skipUrlUpdate) {
 
   // URL更新
   if (!skipUrlUpdate) {
-    updateUrl('/station');
+    updateUrl('station');
   }
 }
 
@@ -716,7 +716,7 @@ function createTrainGroup(lineData, train, angle, originName) {
     const cx = x2 + cos * offset;
     const cy = y2 + sin * offset;
     g.appendChild(svgEl("image", {
-      href: lineData.icon_file,
+      href: BASE + lineData.icon_file,
       width: size, height: size,
       x: cx - size / 2, y: cy - size / 2,
       transform: `rotate(${textAngle}, ${cx}, ${cy})`,
@@ -790,7 +790,7 @@ function showYamanoteMode(skipUrlUpdate) {
 
   // URL更新
   if (!skipUrlUpdate) {
-    updateUrl('/');
+    updateUrl('');
   }
 
   // 時刻をリセット
@@ -849,27 +849,27 @@ function updateTitle() {
   document.title = `${station ? `${station.name}の終電` : '駅ごとの終電'}｜東京終電マップ`;
 }
 
-// 画面とURL
+// 画面とURL（BASE からの位置）
 //   /                    山手線
 //   /station             駅ごと（駅を選ぶ）
 //   /station/shinjuku    駅ごと（新宿）
 //   /map                 地図（map.html）
 function updateUrl(path) {
-  history.pushState(null, '', path);
+  history.pushState(null, '', BASE + path);
   updateModeNav();
 }
 
 // 以前のURL（# を使ったものと、つづりを間違えていた赤羽）は、いまのURLに置き換える
 function replaceOldUrl() {
   const old = location.hash.match(/^#(map|station\/(.+))$/);
-  if (old) history.replaceState(null, '', old[2] ? `/station/${old[2]}` : '/station');
-  if (location.pathname.startsWith('/station/akanabe')) history.replaceState(null, '', '/station/akabane');
+  if (old) history.replaceState(null, '', BASE + (old[2] ? `station/${old[2]}` : 'station'));
+  if (location.pathname.startsWith(BASE + 'station/akanabe')) history.replaceState(null, '', BASE + 'station/akabane');
 }
 
 // URLに合わせて画面を切り替える
 function showByUrl() {
   replaceOldUrl();
-  const [page, stationId] = location.pathname.split('/').filter(Boolean);
+  const [page, stationId] = location.pathname.slice(BASE.length).split('/').filter(Boolean);
   const station = masterData.stations.find(s => s.id === stationId && s.lines && s.lines.length > 0);
 
   if (page === 'station' && station) {
@@ -878,7 +878,7 @@ function showByUrl() {
       focusStation(station, true); // skipUrlUpdate = true
     }
   } else if (page === 'station') {
-    if (stationId) history.replaceState(null, '', '/station'); // ない駅のとき
+    if (stationId) history.replaceState(null, '', BASE + 'station'); // ない駅のとき
     if (currentMode !== 'galaxy') {
       resetToMap(true); // skipUrlUpdate = true
     } else {

@@ -730,7 +730,7 @@ function showPanel(title, list, withStation) {
     const heading = element('h4');
     heading.style.borderColor = route.line.color;
     const icon = element('img', 'line-icon');
-    icon.src = route.line.icon_file;
+    icon.src = BASE + route.line.icon_file;
     icon.alt = '';
     heading.append(icon, withStation ? `${route.station.name}から` : route.line.name);
     body.append(heading);

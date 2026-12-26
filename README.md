@@ -29,6 +29,7 @@ scripts/           データ更新用スクリプト
 
 - `/station` 以下のファイルはなく、`functions/station/[[id]].js` が `index.html` を、駅ごとのタイトルに差し替えて返す。
 - `public/404.html` を置くと、Functions が使えないときに `/station` が開けなくなるので、置かないこと。
+- 別のサイトの下（`/tokyo-last-train/` など）にも置けるように、HTMLとデータの中のパスは `/` から始めず、JSでは `BASE`（`js/nav.js`）を付ける。
 - 以前の `/#map`（駅ごと）と `/#station/shinjuku` は、新しいURLに置き換わる。
 
 ## 手元で表示

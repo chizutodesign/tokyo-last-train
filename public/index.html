@@ -25,8 +25,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;700&family=Noto+Sans+JP:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/index.css">
-  <link rel="stylesheet" href="/css/nav.css">
+  <link rel="stylesheet" href="css/index.css">
+  <link rel="stylesheet" href="css/nav.css">
 </head>
 <body>
 
@@ -37,11 +37,11 @@
 
 <!-- 画面の切り替え -->
 <nav id="mode-nav" aria-label="画面の切り替え">
-  <a href="/" data-mode="yamanote">山手線</a>
-  <a href="/station" data-mode="station">駅ごと</a>
-  <a href="/map" data-mode="map">地図</a>
+  <a href="./" data-mode="yamanote">山手線</a>
+  <a href="station" data-mode="station">駅ごと</a>
+  <a href="map" data-mode="map">地図</a>
 </nav>
-<script src="/js/nav.js"></script>
+<script src="js/nav.js"></script>
 
 <!-- 平日・土休日の切り替え -->
 <div id="day-switch" role="group" aria-label="ダイヤの切り替え">
@@ -49,7 +49,7 @@
   <button type="button" value="weekday">平日</button>
   <button type="button" value="holiday">土休日</button>
 </div>
-<script src="/js/day.js"></script>
+<script src="js/day.js"></script>
 <button id="back-btn" onclick="resetToMap()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>駅を選び直す</button>
 
 <button id="info-btn" onclick="showModal()">i</button>
@@ -161,7 +161,7 @@
   </svg>
 </div>
 
-<script src="/data.js"></script>
-<script src="/js/index.js"></script>
+<script src="data.js"></script>
+<script src="js/index.js"></script>
 </body>
 </html>

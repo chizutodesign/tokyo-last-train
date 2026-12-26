@@ -1,12 +1,16 @@
 // 画面の切り替えメニュー（全画面共通）。いまの画面を示す白い印を、押した先へすべらせる
 // 地図は別のページなので、ページをまたぐときは、移る直前の印の位置から続きを動かす
 
+// このサイトが置かれている場所。ルートなら「/」、別のサイトの下に置いたら「/tokyo-last-train/」など
+const BASE = new URL('..', document.currentScript.src).pathname;
+
 const { showModeNav } = (() => {
   const SAVE_KEY = 'modeNavPill';
   const CONTINUE_MS = 3000;   // ページの移動にこれより長くかかったら、続きは動かさない
 
   const nav = document.getElementById('mode-nav');
   const links = [...nav.querySelectorAll('a')];
+  for (const link of links) link.href = link.href;   // 画面を切り替えてURLが変わっても、行き先が変わらないようにする
   const pill = document.createElement('span');
   pill.className = 'pill';
   nav.prepend(pill);
