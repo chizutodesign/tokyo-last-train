@@ -99,7 +99,7 @@ const terminals = [];  // { id, name, coord, trains }
 function buildModel() {
   for (const list of [stations, routes, trains, segments, terminals]) list.length = 0;
   for (const s of LOADED_DATA.stations) {
-    const station = { id: s.id, name: s.name, routes: [] };
+    const station = { id: s.id, name: s.name, onLoop: s.type === 'yamanote', routes: [] };
     for (const line of DayType.linesOf(s)) {
       const shape = ROUTES[`${s.id}|${line.name}`];
       if (!shape) {
@@ -156,7 +156,6 @@ function buildModel() {
     }
     terminal.trains.push(t);
   }
-  for (const place of [...stations, ...terminals]) place.anchors = anchorKey(place.coord);
 }
 
 // 新宿と中野の大月行きのように、1本の列車が複数の駅に載っているものをまとめる
@@ -273,17 +272,26 @@ const feature = (type, coordinates, properties, id) =>
   ({ type: 'Feature', id, properties, geometry: { type, coordinates } });
 
 // 引いた地図では都心が混み合うため、駅名は主要駅と郊外の行き先だけにする。拡大するとすべて出す
-const MAJOR_STATIONS = ['新宿', '渋谷', '池袋', '上野', '東京', '品川', '横浜', '北千住', '赤羽'];
+const MAJOR_STATIONS = ['東京', '新宿', '横浜', '渋谷', '池袋', '上野', '品川', '北千住', '赤羽'];   // 重なるほど引いた地図では、前のものを残す
 
 // 駅の白い点の半径（px。ズーム8.5・11・15のとき）。引いた地図では、主要駅だけ大きくする
 const STATION_SIZE = { major: [2.8, 5.5, 9], minor: [1.7, 5.5, 9] };
+
+// 選んだ駅の輪の半径と、終点の輪の半径・線の太さ（px。ズーム8・11・15のとき）
+const SELECTED_RING = [9, 13, 18];
+const TERMINAL_RING = [2, 3.2, 5.5];
+const TERMINAL_LINE = [1.4, 2, 3];
 
 function stationSize(zoom, station) {
   const [a, b, c] = MAJOR_STATIONS.includes(station.name) ? STATION_SIZE.major : STATION_SIZE.minor;
   if (zoom <= 11) return a + (b - a) * Math.max(0, (zoom - 8.5) / 2.5);
   return b + (c - b) * Math.min(1, (zoom - 11) / 4);
 }
+// 名前を出し始めるズーム。引いた地図では主要駅と郊外の終点だけにし、駅の間が狭い山手線のほかの駅は最後に出す
 const ALL_LABELS_ZOOM = 10;
+const LOOP_LABELS_ZOOM = 11;
+const labelOrder = station => (MAJOR_STATIONS.includes(station.name) ? MAJOR_STATIONS.indexOf(station.name) : MAJOR_STATIONS.length);
+const labelZoom = station => (MAJOR_STATIONS.includes(station.name) ? 0 : station.onLoop ? LOOP_LABELS_ZOOM : ALL_LABELS_ZOOM);
 const CENTRAL_AREA = { coord: [139.735, 35.69], km: 12.5 };
 
 function isCentral([lng, lat]) {
@@ -293,68 +301,208 @@ function isCentral([lng, lat]) {
 
 // 駅を選んでいるときは、その駅と行き先の名前だけを出す
 function filterLabels() {
-  const wideOnly = condition => ['step', ['zoom'], condition, ALL_LABELS_ZOOM, true];
   const within = names => ['in', ['get', 'name'], ['literal', names]];
   const filters = {
-    'station-label': selected ? within([selected.name]) : wideOnly(['get', 'major']),
+    'station-label': selected ? within([selected.name]) : ['step', ['zoom'], ['==', ['get', 'from'], 0], ALL_LABELS_ZOOM, ['<=', ['get', 'from'], ALL_LABELS_ZOOM], LOOP_LABELS_ZOOM, true],
     'terminal-label': selected
       ? within(terminals.filter(t => t.trains.some(x => x.station === selected)).map(t => t.name))
-      : wideOnly(['!', ['get', 'central']])
+      : ['step', ['zoom'], ['!', ['get', 'central']], ALL_LABELS_ZOOM, true]
   };
+  placeLabels();
   for (const target of [map, labelMap]) {
     for (const [layer, filter] of Object.entries(filters)) target.setFilter(layer, filter);
+    setLabelSides(target);
   }
 }
 
-// 駅名は、線に重ならない向きに置く。8方向のうち、その駅を通る線から一番離れた向きを優先する
-const LABEL_SIDES = [   // 名前を置く向き（東から左回り）と、文字のどこを駅に合わせるか
-  [0, 'left'], [45, 'bottom-left'], [90, 'bottom'], [135, 'bottom-right'],
-  [180, 'right'], [225, 'top-right'], [270, 'top'], [315, 'top-left']
-];
-const LABEL_LOOK_KM = [1.2, 3];   // 駅からこの距離にある線の向きを見る
+// 駅名は、駅の丸の右・左・上・下のどれかに、丸のすぐそばに置く。
+// 向きは、線・ほかの駅の丸・ほかの駅名と重ならないように、縮尺ごとに全部の駅をまとめて決めておく
+// （地図に任せると、引いた地図で使った向きが拡大したあとも残り、空いている側に戻らない）
+const LABEL_SIDES = {   // 名前を置く向き。同じくらいなら前のもの
+  right: { x: 1, y: 0, anchor: 'left' }, left: { x: -1, y: 0, anchor: 'right' },
+  top: { x: 0, y: -1, anchor: 'bottom' }, bottom: { x: 0, y: 1, anchor: 'top' }
+};
+const LABELS = {        // 文字の大きさと、丸の半径（px）
+  stations: { text: zoom => 11 + 3 * Math.max(0, Math.min(1, (zoom - 8) / 2)), dot: (zoom, station) => (station === selected ? sizeAt(zoom, SELECTED_RING) + 1 : stationSize(zoom, station)) },   // 選んだ駅は輪のふち
+  terminals: { text: () => 11, dot: zoom => sizeAt(zoom, TERMINAL_RING) + sizeAt(zoom, TERMINAL_LINE) / 2 }
+};
+const LABEL_GAP = 3;    // 丸のふちと文字の間（px）
+const LABEL_ZOOMS = [7, 8, 9, 10, 11, 12, 13, 14, 15];   // 文字の置き方は、次の整数の縮尺まで変わらない
+const LABEL_COST = { label: 100, station: 400, dot: 80, turn: 10, order: 2 };   // 線に何px重なるのと同じとみなすか
 
-function labelAnchors(coord) {
-  const nearby = routes.flatMap(r => r.trains.map(t => t.path));
-  const directions = [];
-  for (const path of new Set(nearby)) {
-    let best = [Infinity, 0];
-    path.coords.forEach((c, i) => {
-      const d = kmBetween(c, coord);
-      if (d < best[0]) best = [d, path.at[i]];
-    });
-    if (best[0] > 0.6) continue;
-    for (const km of LABEL_LOOK_KM.flatMap(k => [best[1] - k, best[1] + k])) {
-      if (km < 0 || km > path.length) continue;
-      const [lng, lat] = path.point(km);
-      directions.push(Math.atan2((lat - coord[1]) * 111, (lng - coord[0]) * 90.4) * 180 / Math.PI);
+// 駅の丸を原点としたときの、文字の範囲 [左, 上, 右, 下]
+function labelBox(side, zoom, place, { text, dot }) {
+  const { x, y } = LABEL_SIDES[side];
+  const rows = place.name.length > 10 ? 2 : 1;   // 長い名前は折り返して出る
+  const height = text(zoom) * rows * 1.1, width = text(zoom) * Math.ceil(place.name.length / rows);
+  const near = dot(zoom, place) + LABEL_GAP;
+  const left = x ? (x > 0 ? near : -near - width) : -width / 2;
+  const top = y ? (y > 0 ? near : -near - height) : -height / 2;
+  return [left, top, left + width, top + height];
+}
+
+// 線分 a-b のうち、四角の中に入る長さ
+function lengthInBox([ax, ay], [bx, by], [left, top, right, bottom]) {
+  let from = 0, to = 1;
+  for (const [start, move, min, max] of [[ax, bx - ax, left, right], [ay, by - ay, top, bottom]]) {
+    if (!move) {
+      if (start < min || start > max) return 0;
+      continue;
+    }
+    const t = [(min - start) / move, (max - start) / move];
+    from = Math.max(from, Math.min(...t));
+    to = Math.min(to, Math.max(...t));
+  }
+  return to > from ? (to - from) * Math.hypot(bx - ax, by - ay) : 0;
+}
+
+function placeLabels() {
+  const toWorld = coord => {
+    const { x, y } = maplibregl.MercatorCoordinate.fromLngLat(coord);
+    return [x * 512, y * 512];
+  };
+  const names = new Set(stations.map(s => s.name));
+  const label = (place, kind, visible, from) => ({ place, kind, visible, from: selected ? 0 : from, at: toWorld(place.coord) });
+  const labels = [   // visible でないものも、丸は出ているので避ける
+    ...stations.map(s => label(s, LABELS.stations, !selected || s === selected, labelZoom(s))),
+    ...terminals.filter(t => (selected ? t.trains.some(x => x.station === selected) : !names.has(t.name)))
+      .map(t => label(t, LABELS.terminals, true, isCentral(t.coord) ? ALL_LABELS_ZOOM : 0))
+  ];
+  for (const place of [...stations, ...terminals]) place.sides = {};
+
+  const lines = new Map();   // 同じ区間を通る列車は1本と数える
+  for (const { world } of new Set(trains.filter(t => !selected || t.station === selected).map(t => t.path))) {
+    for (let i = 1; i < world.length; i++) {
+      const [a, b] = [world[i - 1], world[i]];
+      lines.set(`${a} ${b}`, [a[0] * 512, a[1] * 512, b[0] * 512, b[1] * 512]);
     }
   }
-  const apart = (a, b) => Math.abs((a - b + 540) % 360 - 180);
-  return LABEL_SIDES
-    .map(([angle, anchor]) => {
-      const free = Math.min(90, ...directions.map(d => apart(angle, d)));
-      return [free + (angle % 90 ? 0 : 6), anchor];   // 同じくらいなら、上下左右のほうが読みやすい
-    })
-    .sort((a, b) => b[0] - a[0])
-    .map(([, anchor]) => anchor);
+  const reach = item => 40 + item.place.name.length * 14;
+  const sides = Object.keys(LABEL_SIDES);
+  for (const item of labels) item.lines = [...lines.values()];
+  // 近くの線だけに、縮尺ごとに絞り込んでおく
+  for (const base of LABEL_ZOOMS) {
+    for (const item of labels.filter(item => item.visible)) {
+      const [x, y] = item.at, far = reach(item) / 2 ** base;
+      item.lines = item.lines.filter(([ax, ay, bx, by]) =>
+        Math.min(ax, bx) < x + far && Math.max(ax, bx) > x - far && Math.min(ay, by) < y + far && Math.max(ay, by) > y - far);
+      (item.near ||= {})[base] = item.lines;
+    }
+  }
+
+  for (const base of [...LABEL_ZOOMS].reverse()) {
+    const shown = labels.filter(item => item.visible && base >= item.from);
+    const zooms = [base, base + 0.5, base + 0.95];
+    const scales = zooms.map(zoom => 2 ** zoom);
+    for (const item of shown) item.boxes = sides.map(side => zooms.map(zoom => labelBox(side, zoom, item.place, item.kind)));
+    for (const item of shown) {
+      const [x, y] = item.at;
+      const close = other => other !== item && Math.hypot(other.at[0] - x, other.at[1] - y) * scales[0] < reach(item) + reach(other);
+      const dots = labels.filter(close);
+      item.others = shown.filter(close);
+      const near = item.near[base].map(([ax, ay, bx, by]) =>
+        [[(ax - x) * scales[1], (ay - y) * scales[1]], [(bx - x) * scales[1], (by - y) * scales[1]]]);
+      item.cost = sides.map((side, i) => {
+        const [left, top, right, bottom] = item.boxes[i][1];
+        const wider = [left - 2, top - 2, right + 2, bottom + 2];
+        let cost = i * LABEL_COST.order + (item.side !== undefined && item.side !== i ? LABEL_COST.turn : 0);
+        for (const [a, b] of near) cost += lengthInBox(a, b, wider);
+        for (const other of dots) {
+          const hit = zooms.some((zoom, n) => {
+            const [l, t, r, b] = item.boxes[i][n];
+            const radius = other.kind.dot(zoom, other.place) + LABEL_GAP;   // 近すぎると、どちらの駅の名前かわからない
+            const dx = (other.at[0] - x) * scales[n], dy = (other.at[1] - y) * scales[n];
+            return dx > l - radius && dx < r + radius && dy > t - radius && dy < b + radius;
+          });
+          if (hit) cost += LABEL_COST.dot;
+        }
+        return cost;
+      });
+    }
+    // 2つの駅名の重なり。基準駅どうしは、片方が消えてしまわないように重く見る
+    const overlap = (a, i, b, j, from = 0) => zooms.filter((zoom, n) => {
+      if (n < from) return false;
+      const p = a.boxes[i][n], q = b.boxes[j][n];
+      const x = (b.at[0] - a.at[0]) * scales[n], y = (b.at[1] - a.at[1]) * scales[n];
+      return p[0] - 4 < q[2] + x && p[2] + 4 > q[0] + x && p[1] - 5 < q[3] + y && p[3] + 5 > q[1] + y;
+    }).length * (a.kind === LABELS.stations && b.kind === LABELS.stations ? LABEL_COST.station : LABEL_COST.label);
+    const total = (item, i, except) => item.others.reduce((sum, other) =>
+      sum + (other !== except && !(other.yields && !item.yields) ? overlap(item, i, other, other.side) : 0), item.cost[i]);
+    for (const item of shown) {
+      item.side = item.cost.indexOf(Math.min(...item.cost));
+      item.yields = false;
+    }
+    const settle = () => {
+      // 1つずつ、ほかの駅名も見て置き直す。変わらなくなるまで繰り返す
+      for (let round = 0, moved = true; moved && round < 20; round++) {
+        moved = false;
+        for (const item of shown) {
+          const totals = sides.map((_, i) => total(item, i));
+          const best = totals.indexOf(Math.min(...totals));
+          if (totals[best] < totals[item.side]) [item.side, moved] = [best, true];
+        }
+        if (moved) continue;
+        // まだ重なっている2つは、同時に動かしてみる
+        for (const a of shown) {
+          for (const b of a.others) {
+            if (a.yields || b.yields || !overlap(a, a.side, b, b.side)) continue;
+            const alone = [a, b].map((item, n) => sides.map((_, i) => total(item, i, n ? a : b)));
+            const pair = (i, j) => alone[0][i] + alone[1][j] + overlap(a, i, b, j);
+            let least = pair(a.side, b.side);
+            for (const i of sides.keys()) {
+              for (const j of sides.keys()) {
+                if (pair(i, j) < least) [least, a.side, b.side, moved] = [pair(i, j), i, j, true];
+              }
+            }
+          }
+        }
+      }
+    };
+    settle();
+    // 引いた地図で基準駅どうしがどうしても重なるときは、譲れば重なりが減る駅のうち、MAJOR_STATIONS で一番後ろの駅が譲る
+    const bases = shown.filter(item => item.kind === LABELS.stations).sort((a, b) => labelOrder(b.place) - labelOrder(a.place));
+    const clashes = () => bases.filter((a, n) => !a.yields && bases.slice(n + 1).some(b => !b.yields && overlap(a, a.side, b, b.side, 1)));   // 整数の縮尺ちょうどの重なりは、少し拡大すればなくなるので見逃す
+    for (let left = clashes(); left.length; left = clashes()) {
+      const giveWay = item => {
+        item.yields = true;
+        settle();
+        return clashes().length < left.length;
+      };
+      const found = bases.some(item => {
+        if (item.yields) return false;
+        const before = shown.map(other => other.side);
+        if (giveWay(item)) return true;
+        item.yields = false;
+        shown.forEach((other, n) => { other.side = before[n]; });
+        return false;
+      });
+      if (!found) giveWay(left[0]);
+    }
+    for (const item of shown) item.place.sides[base] = sides[item.side];
+  }
 }
 
-const anchorKey = coord => labelAnchors(coord).join(' ');
-
-// 駅ごとの置き方を、地図の式にする
-function anchorExpression(list) {
-  const offset = anchor => {
-    const x = anchor.endsWith('left') ? 1 : anchor.endsWith('right') ? -1 : 0;
-    const y = anchor.startsWith('top') ? 1 : anchor.startsWith('bottom') ? -1 : 0;
-    return x && y ? [x * 0.45, y * 0.35] : [x * 0.75, y * 0.6];
-  };
-  const value = key => ['literal', key.split(' ').flatMap(anchor => [anchor, offset(anchor)])];
-  const keys = [...new Set(list.map(item => item.anchors))];
-  return ['match', ['get', 'anchors'], ...keys.flatMap(key => [key, value(key)]), value(LABEL_SIDES.map(side => side[1]).join(' '))];
+// 決めた向きを、地図の式にする
+function setLabelSides(target) {
+  for (const [layer, list, { text, dot }] of [['station-label', stations, LABELS.stations], ['terminal-label', terminals, LABELS.terminals]]) {
+    const byZoom = value => ['step', ['zoom'], value(LABEL_ZOOMS[0]), ...LABEL_ZOOMS.slice(1).flatMap(zoom => [zoom, value(zoom)])];
+    const bySide = (zoom, value) => {
+      const choices = Object.keys(LABEL_SIDES).filter(side => side !== 'right')
+        .map(side => [list.filter(place => place.sides[zoom] === side).map(place => (list === stations ? place.index : place.id)), value(LABEL_SIDES[side])])
+        .filter(([ids]) => ids.length);
+      return choices.length ? ['match', ['id'], ...choices.flat(), value(LABEL_SIDES.right)] : value(LABEL_SIDES.right);
+    };
+    const offset = (zoom, { x, y }) => {   // 次の整数の縮尺まで同じ値になるので、間の縮尺の大きさで決める
+      const near = (dot(zoom + 0.6, selected || list[0]) + LABEL_GAP) / text(zoom + 0.6);
+      return ['literal', [x * near, y * (near - 0.12)]];   // 行の上下の余りの分を詰める
+    };
+    target.setLayoutProperty(layer, 'text-anchor', byZoom(zoom => bySide(zoom, side => side.anchor)));
+    target.setLayoutProperty(layer, 'text-offset', byZoom(zoom => bySide(zoom, side => offset(zoom, side))));
+  }
 }
 
-const stationData = () => collection(stations.map(s => feature('Point', s.coord, { name: s.name, anchors: s.anchors, major: MAJOR_STATIONS.includes(s.name) }, s.index)));
-const terminalData = () => collection(terminals.map(t => feature('Point', t.coord, { name: t.name, anchors: t.anchors, central: isCentral(t.coord), order: -Math.max(...t.trains.map(x => x.km)) }, t.id)));
+const stationData = () => collection(stations.map(s => feature('Point', s.coord, { name: s.name, major: MAJOR_STATIONS.includes(s.name), from: labelZoom(s), order: labelOrder(s) }, s.index)));
+const terminalData = () => collection(terminals.map(t => feature('Point', t.coord, { name: t.name, central: isCentral(t.coord), order: -Math.max(...t.trains.map(x => x.km)) }, t.id)));
 const segmentData = () => collection(segments.map(s =>
   feature('LineString', s.coords, { color: s.route.line.color, slot: s.route.slot, route: routes.indexOf(s.route) }, s.id)));
 
@@ -391,7 +539,7 @@ function addOverlay() {
   map.addLayer({
     id: 'station-ring', type: 'circle', source: 'stations',
     paint: {
-      'circle-radius': radius(9, 13, 18),
+      'circle-radius': widthByZoom(...SELECTED_RING),
       'circle-color': '#ff0055',
       'circle-opacity': isSelected(0.3, 0),
       'circle-stroke-color': '#ff0055',
@@ -414,12 +562,12 @@ function addOverlay() {
 }
 
 function addLabels(target, visible) {
-  const sides = { stations: anchorExpression(stations), terminals: anchorExpression(terminals) };
   const label = (id, source, extra, paint) => target.addLayer({
     id, source, type: 'symbol', ...extra,
     layout: {
-      'text-field': ['get', 'name'], 'text-font': FONT, 'text-variable-anchor-offset': sides[source],
-      'text-justify': 'auto', ...extra.layout
+      'text-field': ['get', 'name'], 'text-font': FONT, 'text-padding': 0,
+      'text-justify': 'auto',   // 折り返したとき、右に置いた名前は左揃え、左に置いた名前は右揃えにする
+      ...extra.layout
     },
     paint: { 'text-halo-color': COLORS.land, 'text-halo-width': 1.8, ...paint, ...(visible ? {} : { 'text-opacity': 0 }) }
   });
@@ -427,7 +575,7 @@ function addLabels(target, visible) {
     'text-color': '#c9c9d4',
     'text-opacity': levelIs(LEVEL.AVAILABLE, 1, levelIs(LEVEL.RUNNING, 0.4, levelIs(LEVEL.DONE, 0.2, 0)))
   });
-  label('station-label', 'stations', { layout: { 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 11, 10, 14] } }, {
+  label('station-label', 'stations', { layout: { 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 11, 10, 14], 'symbol-sort-key': ['get', 'order'] } }, {
     'text-color': '#fff',
     'text-opacity': isSelected(1, levelIs(LEVEL.AVAILABLE, 1, levelIs(LEVEL.HIDDEN, 0, 0.5)))
   });
@@ -486,15 +634,19 @@ map.getCanvasContainer().append(trainCanvas);
 const pen = trainCanvas.getContext('2d');
 
 // 駅名は列車より上に出すため、駅名だけの透明な地図をさらに重ねる
-const labelBox = document.createElement('div');
-labelBox.id = 'labels';
-map.getCanvasContainer().append(labelBox);
+// 駅名のフォントは、使う文字だけを1つのファイルにまとめてある（scripts/build_font.py）。どの範囲を求められても、それを渡す
+const labelFont = fetch($('label-font').href).then(response => response.arrayBuffer());
+maplibregl.addProtocol('labels', async () => ({ data: await labelFont }));
+const labelLayer = document.createElement('div');
+labelLayer.id = 'labels';
+map.getCanvasContainer().append(labelLayer);
 const labelMap = new maplibregl.Map({
-  container: labelBox,
-  style: { version: 8, glyphs: BASE_STYLE.glyphs, sources: {}, layers: [] },
+  container: labelLayer,
+  style: { version: 8, glyphs: 'labels://{fontstack}/{range}', sources: {}, layers: [] },
   center: map.getCenter(),
   zoom: map.getZoom(),
   minZoom: map.getMinZoom(),
+  localIdeographFontFamily: false,   // 漢字も端末のフォントではなく、labels.pbf の Noto Sans で描く
   maxZoom: map.getMaxZoom(),
   interactive: false,
   attributionControl: false
@@ -573,8 +725,8 @@ function drawTrains() {
   pen.lineCap = 'butt';   // 丸くすると、つなぎ目が重なって数珠のように見える
 
   // 行き先の駅。路線の色の輪で示し、乗れなくなったら灰色にする
-  pen.lineWidth = sizeAt(zoom, [1.4, 2, 3]);
-  const ring = sizeAt(zoom, [2, 3.2, 5.5]);
+  pen.lineWidth = sizeAt(zoom, TERMINAL_LINE);
+  const ring = sizeAt(zoom, TERMINAL_RING);
   const stops = trains.filter(t => !selected || t.station === selected);
   for (const open of [false, true]) {   // 乗れる駅を上に重ねる
     for (const t of stops) {
@@ -832,8 +984,6 @@ function changeDay() {
         target.removeFeatureState({ source });
         target.getSource(source).setData(data);
       }
-      target.setLayoutProperty('station-label', 'text-variable-anchor-offset', anchorExpression(stations));
-      target.setLayoutProperty('terminal-label', 'text-variable-anchor-offset', anchorExpression(terminals));
     }
     if (selected) setState('stations', selected.index, { selected: true });
     filterLabels();

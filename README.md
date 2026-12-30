@@ -14,6 +14,7 @@ public/            公開されるファイル（ビルド不要）
   data.js          終電データ（全画面共通）。路線ごとに平日が trains、土休日が holiday
   routes.js        地図モードの経路（scripts/build_routes.py が作成）
   icons/           路線アイコン
+  fonts/           地図の駅名のフォント（使う文字だけ。scripts/build_font.py が作成）
   favicon.svg      ファビコン（favicon.png と、ホーム画面用の apple-touch-icon.png も同じ絵柄）
 functions/         /station 以下のタイトルと共有用の情報、以前のURLからの転送（Cloudflare Pages Functions）
 lib/site.js        公開しているURL（functions/ で使う）
@@ -106,6 +107,12 @@ python3 scripts/build_routes.py path/to/N02-25_GML/UTF-8
 
 ```bash
 python3 scripts/stamp.py
+```
+
+`data.js` に駅名や行き先を足したら、地図の駅名のフォントも作り直します（[chizutodesign/fonts](https://github.com/chizutodesign/fonts) の `NotoSansCJKjp-Medium` を使う）。
+
+```bash
+python3 scripts/build_font.py path/to/fonts/NotoSansCJKjp-Medium
 ```
 
 Cloudflare Pages（`tokyo-last-train-map`）のGit接続で、本番ブランチへの push が自動で公開されます。
